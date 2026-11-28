@@ -25,7 +25,7 @@ Nothing is added to the message composer or to DSH's conversation rows.
 ## Use
 
 1. Click the `DeepSeek Chat` icon in the left Sidebar.
-2. Sign in the first time; the snapshot keeps you signed in on later DSH starts.
+2. Sign in the first time; the snapshot keeps you signed in on later DSH starts. While the restore runs the guest stays hidden behind a short "Restoring your sign-in…" note, so the site's login view does not flash first.
 3. Use DeepSeek's conversation list to pick an earlier chat, and its own control to collapse the list.
 4. Switch back to a DSH conversation (or another panel) to leave; the panel reloads the site the next time you open it.
 
@@ -71,7 +71,7 @@ MIT
 ## 使用
 
 1. 点左侧栏的 `DeepSeek Chat` 图标。
-2. 第一次按网页提示登录;之后的 DSH 重启会沿用快照,通常不必再登录。
+2. 第一次按网页提示登录;之后的 DSH 重启会沿用快照,通常不必再登录。恢复期间访客页面是隐藏的,只显示一行「正在恢复登录状态…」,不会先闪一下登录页。
 3. 用 DeepSeek 自己的会话列表切换历史会话,用它的按钮收起列表。
 4. 切回 DSH 会话或其他面板即可离开;下次打开会重新加载网页。
 

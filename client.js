@@ -146,6 +146,7 @@ window.__ModuleLoader__.load({
       en: {
         label: 'DeepSeek Chat',
         loading: 'Opening DeepSeek Chat…',
+        restoring: 'Restoring your sign-in…',
         failed: 'DeepSeek Chat could not load.',
         retry: 'Try again',
         reload: 'Reload page',
@@ -158,6 +159,7 @@ window.__ModuleLoader__.load({
       zh: {
         label: 'DeepSeek Chat',
         loading: '正在打开 DeepSeek Chat…',
+        restoring: '正在恢复登录状态…',
         failed: 'DeepSeek Chat 加载失败。',
         retry: '重试',
         reload: '重新加载页面',
@@ -170,6 +172,7 @@ window.__ModuleLoader__.load({
       ja: {
         label: 'DeepSeek Chat',
         loading: 'DeepSeek Chat を開いています…',
+        restoring: 'ログイン状態を復元しています…',
         failed: 'DeepSeek Chat を読み込めませんでした。',
         retry: '再試行',
         reload: '再読み込み',
@@ -182,6 +185,7 @@ window.__ModuleLoader__.load({
       es: {
         label: 'DeepSeek Chat',
         loading: 'Abriendo DeepSeek Chat…',
+        restoring: 'Restaurando tu sesión…',
         failed: 'No se pudo cargar DeepSeek Chat.',
         retry: 'Reintentar',
         reload: 'Recargar página',
@@ -194,6 +198,7 @@ window.__ModuleLoader__.load({
       fr: {
         label: 'DeepSeek Chat',
         loading: 'Ouverture de DeepSeek Chat…',
+        restoring: 'Restauration de votre session…',
         failed: 'Impossible de charger DeepSeek Chat.',
         retry: 'Réessayer',
         reload: 'Recharger la page',
@@ -206,6 +211,7 @@ window.__ModuleLoader__.load({
       de: {
         label: 'DeepSeek Chat',
         loading: 'DeepSeek Chat wird geöffnet…',
+        restoring: 'Anmeldung wird wiederhergestellt…',
         failed: 'DeepSeek Chat konnte nicht geladen werden.',
         retry: 'Erneut versuchen',
         reload: 'Seite neu laden',
@@ -218,6 +224,7 @@ window.__ModuleLoader__.load({
       ru: {
         label: 'DeepSeek Chat',
         loading: 'Открываем DeepSeek Chat…',
+        restoring: 'Восстанавливаем вход…',
         failed: 'Не удалось загрузить DeepSeek Chat.',
         retry: 'Повторить',
         reload: 'Перезагрузить страницу',
@@ -230,6 +237,7 @@ window.__ModuleLoader__.load({
       pt: {
         label: 'DeepSeek Chat',
         loading: 'Abrindo o DeepSeek Chat…',
+        restoring: 'Restaurando seu login…',
         failed: 'Não foi possível carregar o DeepSeek Chat.',
         retry: 'Tentar novamente',
         reload: 'Recarregar página',
@@ -306,6 +314,7 @@ window.__ModuleLoader__.load({
       const [diag, setDiag] = React.useState('')
       const [diagOpen, setDiagOpen] = React.useState(false)
       const [hostNote, setHostNote] = React.useState('')
+      const [revealed, setRevealed] = React.useState(false)
 
       React.useEffect(() => {
         const host = hostRef.current
@@ -319,8 +328,10 @@ window.__ModuleLoader__.load({
         let element = null
         let lease = null
         let snapshotTimer = null
+        let revealTimer = null
         setPhase('loading')
         setReason('')
+        setRevealed(false)
 
         const release = () => {
           if (element !== null) {
@@ -394,6 +405,7 @@ window.__ModuleLoader__.load({
                     return
                   }
                   writeSession(parsed)
+                  reveal()
                   setHostNote('restore: ' + (restoreTried ? 'done' : 'none') + ' | token: yes | snapshot: saved(' + Object.keys(parsed.storage ?? {}).length + ')')
                 } catch (error) {
                   console.error('[deepseek-chat] parsing the session snapshot failed:', error)
@@ -410,6 +422,8 @@ window.__ModuleLoader__.load({
                   setHostNote('restore: ' + String(outcome) + ' | snapshot: ' + Object.keys(session.storage ?? {}).length + ' keys')
                   if (outcome === 'restored') {
                     try { view.reload() } catch (error) { console.error('[deepseek-chat] reload after restore failed:', error) }
+                  } else {
+                    reveal()
                   }
                 }).catch(() => { setHostNote('restore: failed') })
               }
@@ -425,6 +439,17 @@ window.__ModuleLoader__.load({
             host.append(view)
             element = view
             viewRef.current = view
+            // Keep the guest hidden until the sign-in restore settles, so the
+            // site's own login view does not flash before the token lands.
+            view.style.visibility = 'hidden'
+            let visible = false
+            const reveal = () => {
+              if (visible || disposed) return
+              visible = true
+              try { view.style.visibility = '' } catch (error) {}
+              setRevealed(true)
+            }
+            revealTimer = setTimeout(reveal, 8000)
           } catch (error) {
             if (disposed) return
             setPhase('failed')
@@ -435,6 +460,7 @@ window.__ModuleLoader__.load({
         return () => {
           disposed = true
           if (snapshotTimer !== null) clearInterval(snapshotTimer)
+          if (revealTimer !== null) clearTimeout(revealTimer)
           release()
         }
       }, [attempt])
@@ -484,7 +510,7 @@ window.__ModuleLoader__.load({
                 h('path', { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })))),
           h('pre', null, (hostNote === '' ? '' : hostNote + '\n\n') + (diag === '' ? t('loading') : diag)))
           : null,
-        phase === 'loading' ? h('div', { className: 'dsc-note' }, t('loading')) : null,
+        phase === 'loading' && !revealed ? h('div', { className: 'dsc-note' }, t('restoring')) : null,
         phase === 'unsupported' ? h('div', { className: 'dsc-note' }, t('unsupported')) : null,
         phase === 'failed'
           ? h('div', { className: 'dsc-note' },

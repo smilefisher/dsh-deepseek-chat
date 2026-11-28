@@ -25,7 +25,7 @@ Nothing is added to the message composer or to DSH's conversation rows.
 ## Use
 
 1. Click the `DeepSeek Chat` icon in the left Sidebar.
-2. Sign in the first time; the snapshot keeps you signed in on later DSH starts. While the restore runs the guest stays hidden behind a short "Restoring your sign-in…" note, so the site's login view does not flash first.
+2. Sign in the first time; the snapshot keeps you signed in on later DSH starts. While the restore runs the guest stays hidden behind a short "Restoring your sign-in…" note, and it is only uncovered once the site's chat surface has rendered (bounded wait, then it shows anyway), so the login view does not flash first.
 3. Use DeepSeek's conversation list to pick an earlier chat, and its own control to collapse the list.
 4. Switch back to a DSH conversation (or another panel) to leave; the panel reloads the site the next time you open it.
 

@@ -329,6 +329,7 @@ window.__ModuleLoader__.load({
         let lease = null
         let snapshotTimer = null
         let revealTimer = null
+        let pollTimer = null
         setPhase('loading')
         setReason('')
         setRevealed(false)
@@ -405,7 +406,7 @@ window.__ModuleLoader__.load({
                     return
                   }
                   writeSession(parsed)
-                  reveal()
+                  waitForChat()
                   setHostNote('restore: ' + (restoreTried ? 'done' : 'none') + ' | token: yes | snapshot: saved(' + Object.keys(parsed.storage ?? {}).length + ')')
                 } catch (error) {
                   console.error('[deepseek-chat] parsing the session snapshot failed:', error)
@@ -449,7 +450,22 @@ window.__ModuleLoader__.load({
               try { view.style.visibility = '' } catch (error) {}
               setRevealed(true)
             }
-            revealTimer = setTimeout(reveal, 8000)
+            // The site renders its login view first and switches once it reads
+            // the token, so wait for the chat surface itself before uncovering
+            // the guest; fall back to revealing after a bounded wait.
+            let pollTimer = null
+            const waitForChat = (tries = 0) => {
+              if (disposed || visible) return
+              if (tries >= 40) { reveal(); return }
+              void Promise.resolve(view.executeJavaScript(
+                "(() => !!document.querySelector('textarea') || !!document.querySelector('[contenteditable=\"true\"]'))()",
+              )).then((ready) => {
+                if (disposed || visible) return
+                if (ready === true) { pollTimer = setTimeout(reveal, 250); return }
+                pollTimer = setTimeout(() => { waitForChat(tries + 1) }, 300)
+              }).catch(() => { pollTimer = setTimeout(() => { waitForChat(tries + 1) }, 300) })
+            }
+            revealTimer = setTimeout(reveal, 12000)
           } catch (error) {
             if (disposed) return
             setPhase('failed')
@@ -461,6 +477,7 @@ window.__ModuleLoader__.load({
           disposed = true
           if (snapshotTimer !== null) clearInterval(snapshotTimer)
           if (revealTimer !== null) clearTimeout(revealTimer)
+          if (pollTimer !== null) clearTimeout(pollTimer)
           release()
         }
       }, [attempt])
@@ -496,7 +513,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dsc-bar-btn', title: t('external'), 'aria-label': t('external'), onClick: openExternal },
               h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none' },
                 h('path', { d: 'M6 3h7v7M13 3 6.5 9.5M11 11.5V13H3V5h1.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }))))),
-        h('div', { className: 'dsc-host', ref: hostRef }),
+        h('div', { className: 'dsc-host', ref: hostRef, style: revealed ? undefined : { visibility: 'hidden', opacity: 0 } }),
         diagOpen ? h('div', { className: 'dsc-diag' },
           h('div', { className: 'dsc-diag-head' },
             h('span', null, t('diag')),

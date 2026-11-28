@@ -159,6 +159,18 @@ window.__ModuleLoader__.load({
           }
         }
 
+        // Chat mode: put the DSH sidebar away so the chat panel owns the window.
+        // The frame only carries the marker while the column is collapsed, so an
+        // absent marker means it is expanded.
+        const collapseSidebar = () => {
+          try {
+            if (document.querySelector('[data-sidebar-collapsed]') !== null) return
+            ctx.layout.toggleSidebar()
+          } catch (error) {
+            console.error('[deepseek-chat] collapsing the DSH sidebar failed:', error)
+          }
+        }
+
         // One remembered Browser tab per Session: a repeat click reveals it
         // instead of stacking another live webview.
         const owned = new Map()
@@ -169,6 +181,7 @@ window.__ModuleLoader__.load({
           if (remembered !== undefined && rows.some(row => row.sessionId === sessionId && row.tabId === remembered)) {
             if (!ctx.sidebarRight.isExpanded()) ctx.sidebarRight.toggleExpanded()
             ctx.sidebarRight.focus(remembered)
+            collapseSidebar()
             fullscreen()
             return
           }
@@ -176,6 +189,7 @@ window.__ModuleLoader__.load({
           ctx.sidebarRight.openTab('browser', { params: { url: CHAT_URL } })
           const opened = inventory.getSnapshot().find(row => row.sessionId === sessionId && !before.has(row.tabId))
           if (opened !== undefined) owned.set(sessionId, opened.tabId)
+          collapseSidebar()
           fullscreen()
         }
         const openCurrent = () => {

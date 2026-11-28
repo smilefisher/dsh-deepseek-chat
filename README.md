@@ -8,6 +8,7 @@ DeepSeek's site refuses to be framed (WAF / frame policy), so this plugin does *
 
 - **Sidebar foot row** above *Settings*, labelled `DeepSeek Chat`. Always visible; it needs a selected session and stays disabled otherwise.
 - Clicking opens `https://chat.deepseek.com/` in the right Sidebar Browser and switches that panel to its **fullscreen presentation**, so DeepSeek's own conversation list and chat box fill the window. The list collapses from DeepSeek's own interface.
+- It also collapses the DSH sidebar, so the chat panel owns the window.
 - Clicking again reopens the same tab instead of stacking webviews.
 - Nothing is added to the composer or to DSH's conversation view: the page keeps its own layout and controls.
 
@@ -58,6 +59,7 @@ DeepSeek 站点会拒绝被 iframe 嵌入,所以本插件不自己做网页容�
 
 - **左侧栏底部、Settings 上方**的一行 `DeepSeek Chat`:始终可见;需要先选中会话,否则置灰。
 - 点击后在当前会话的右侧栏打开 `https://chat.deepseek.com/`,并把该面板切换成**全屏展示**——DeepSeek 自己的会话列表和聊天框就占满主区域,列表可以用网页自己的界面收起。
+- 同时把 DSH 左侧栏收起,整个窗口让给聊天面板。
 - 再次点击会回到已经打开的那个标签,不会叠加新的 webview。
 - 不再往输入框工具行或 DSH 的对话界面里插入任何入口,页面保持它自己的布局和操作。
 

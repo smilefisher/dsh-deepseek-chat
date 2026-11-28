@@ -39,6 +39,38 @@ window.__ModuleLoader__.load({
       return `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${engine} Safari/537.36`
     }
 
+    /** Read-only summary of what the page exposes: key names only, never values. */
+    const DIAGNOSTIC_SCRIPT = `(async () => {
+      try {
+        const cookieNames = document.cookie === ''
+          ? []
+          : document.cookie.split(';').map((pair) => pair.trim().split('=')[0]).filter((name) => name !== '')
+        const keysOf = (store) => {
+          const out = []
+          try {
+            for (let index = 0; index < store.length; index += 1) {
+              const key = store.key(index)
+              if (key !== null) out.push(key)
+            }
+          } catch (error) {}
+          return out
+        }
+        let databases = []
+        try { databases = (await indexedDB.databases()).map((entry) => entry.name || '') } catch (error) {}
+        return JSON.stringify({
+          url: location.href,
+          userAgent: navigator.userAgent,
+          uaBrands: navigator.userAgentData && navigator.userAgentData.brands ? navigator.userAgentData.brands : null,
+          cookies: cookieNames,
+          localStorage: keysOf(localStorage),
+          sessionStorage: keysOf(sessionStorage),
+          databases,
+        }, null, 2)
+      } catch (error) {
+        return JSON.stringify({ error: String(error) })
+      }
+    })()`
+
     const COPY = {
       en: {
         label: 'DeepSeek Chat',
@@ -47,6 +79,9 @@ window.__ModuleLoader__.load({
         retry: 'Try again',
         reload: 'Reload page',
         external: 'Open in system browser',
+        diag: 'Diagnostics',
+        copy: 'Copy',
+        close: 'Close',
         unsupported: 'DeepSeek Chat needs the Desktop app; the Web profile has no embedded browser.',
       },
       zh: {
@@ -56,6 +91,9 @@ window.__ModuleLoader__.load({
         retry: '重试',
         reload: '重新加载页面',
         external: '在系统浏览器打开',
+        diag: '诊断',
+        copy: '复制',
+        close: '关闭',
         unsupported: 'DeepSeek Chat 需要桌面版;Web 版没有内置浏览器。',
       },
       ja: {
@@ -65,6 +103,9 @@ window.__ModuleLoader__.load({
         retry: '再試行',
         reload: '再読み込み',
         external: 'システムブラウザーで開く',
+        diag: '診断',
+        copy: 'コピー',
+        close: '閉じる',
         unsupported: 'DeepSeek Chat はデスクトップ版が必要です。',
       },
       es: {
@@ -74,6 +115,9 @@ window.__ModuleLoader__.load({
         retry: 'Reintentar',
         reload: 'Recargar página',
         external: 'Abrir en el navegador del sistema',
+        diag: 'Diagnóstico',
+        copy: 'Copiar',
+        close: 'Cerrar',
         unsupported: 'DeepSeek Chat necesita la versión de escritorio.',
       },
       fr: {
@@ -83,6 +127,9 @@ window.__ModuleLoader__.load({
         retry: 'Réessayer',
         reload: 'Recharger la page',
         external: 'Ouvrir dans le navigateur du système',
+        diag: 'Diagnostic',
+        copy: 'Copier',
+        close: 'Fermer',
         unsupported: 'DeepSeek Chat nécessite l’application de bureau.',
       },
       de: {
@@ -92,6 +139,9 @@ window.__ModuleLoader__.load({
         retry: 'Erneut versuchen',
         reload: 'Seite neu laden',
         external: 'Im Systembrowser öffnen',
+        diag: 'Diagnose',
+        copy: 'Kopieren',
+        close: 'Schließen',
         unsupported: 'DeepSeek Chat benötigt die Desktop-App.',
       },
       ru: {
@@ -101,6 +151,9 @@ window.__ModuleLoader__.load({
         retry: 'Повторить',
         reload: 'Перезагрузить страницу',
         external: 'Открыть в системном браузере',
+        diag: 'Диагностика',
+        copy: 'Копировать',
+        close: 'Закрыть',
         unsupported: 'Для DeepSeek Chat нужна настольная версия.',
       },
       pt: {
@@ -110,6 +163,9 @@ window.__ModuleLoader__.load({
         retry: 'Tentar novamente',
         reload: 'Recarregar página',
         external: 'Abrir no navegador do sistema',
+        diag: 'Diagnóstico',
+        copy: 'Copiar',
+        close: 'Fechar',
         unsupported: 'O DeepSeek Chat precisa da versão desktop.',
       },
     }
@@ -136,6 +192,11 @@ window.__ModuleLoader__.load({
       'background:var(--dsw-alias-brand-primary);color:#fff;font:inherit;font-size:13px}',
       '.dsc-retry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
       '.dsc-reason{max-width:640px;word-break:break-word;color:var(--dsw-alias-state-error-primary)}',
+      '.dsc-panel{position:relative}',
+      '.dsc-diag{position:absolute;top:36px;left:0;right:0;bottom:0;z-index:6;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--dsw-alias-bg-base)}',
+      '.dsc-diag-head{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
+      '.dsc-diag-close{margin-left:auto}',
+      '.dsc-diag pre{flex:1;min-height:0;overflow:auto;margin:0;padding:10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);white-space:pre-wrap;word-break:break-word;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-primary);user-select:text}',
     ].join('')
 
     /** Speech bubble with a wave: chat plus the DeepSeek blue mark. */
@@ -171,6 +232,8 @@ window.__ModuleLoader__.load({
       const [attempt, setAttempt] = React.useState(0)
       const [phase, setPhase] = React.useState('loading')
       const [reason, setReason] = React.useState('')
+      const [diag, setDiag] = React.useState('')
+      const [diagOpen, setDiagOpen] = React.useState(false)
 
       React.useEffect(() => {
         const host = hostRef.current
@@ -240,6 +303,17 @@ window.__ModuleLoader__.load({
             view.addEventListener('did-navigate', () => {
               if (!disposed) setPhase('ready')
             })
+            view.addEventListener('did-stop-loading', () => {
+              if (disposed || typeof view.executeJavaScript !== 'function') return
+              try {
+                if (!String(view.getURL()).startsWith('https://chat.deepseek.com')) return
+              } catch (error) {
+                return
+              }
+              void Promise.resolve(view.executeJavaScript(DIAGNOSTIC_SCRIPT)).then((text) => {
+                if (!disposed && typeof text === 'string') setDiag(text)
+              }).catch(() => {})
+            })
             host.append(view)
             element = view
             viewRef.current = view
@@ -270,10 +344,37 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dsc-bar-btn', title: t('reload'), 'aria-label': t('reload'), onClick: reload },
               h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none' },
                 h('path', { d: 'M13 8a5 5 0 1 1-1.6-3.7M13 2.5V6h-3.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }))),
+            h('button', { type: 'button', className: 'dsc-bar-btn', title: t('diag'), 'aria-label': t('diag'), 'aria-pressed': diagOpen,
+              onClick: () => {
+                const next = !diagOpen
+                setDiagOpen(next)
+                if (!next) return
+                const view = viewRef.current
+                if (view !== null && typeof view.executeJavaScript === 'function') {
+                  void Promise.resolve(view.executeJavaScript(DIAGNOSTIC_SCRIPT)).then((text) => {
+                    if (typeof text === 'string') setDiag(text)
+                  }).catch(() => {})
+                }
+              } },
+              h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none' },
+                h('path', { d: 'M8 2.5v11M2.5 8h11', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }))),
             h('button', { type: 'button', className: 'dsc-bar-btn', title: t('external'), 'aria-label': t('external'), onClick: openExternal },
               h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none' },
                 h('path', { d: 'M6 3h7v7M13 3 6.5 9.5M11 11.5V13H3V5h1.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }))))),
         h('div', { className: 'dsc-host', ref: hostRef }),
+        diagOpen ? h('div', { className: 'dsc-diag' },
+          h('div', { className: 'dsc-diag-head' },
+            h('span', null, t('diag')),
+            h('button', { type: 'button', className: 'dsc-bar-btn', title: t('copy'), 'aria-label': t('copy'),
+              onClick: () => { void navigator.clipboard.writeText(diag).catch(() => {}) } },
+              h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none' },
+                h('path', { d: 'M5.5 5.5h7v7h-7zM3.5 10.5v-7h7', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }))),
+            h('button', { type: 'button', className: 'dsc-bar-btn dsc-diag-close', title: t('close'), 'aria-label': t('close'),
+              onClick: () => { setDiagOpen(false) } },
+              h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none' },
+                h('path', { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })))),
+          h('pre', null, diag === '' ? t('loading') : diag))
+          : null,
         phase === 'loading' ? h('div', { className: 'dsc-note' }, t('loading')) : null,
         phase === 'unsupported' ? h('div', { className: 'dsc-note' }, t('unsupported')) : null,
         phase === 'failed'

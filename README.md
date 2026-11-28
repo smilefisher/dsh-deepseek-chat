@@ -1,47 +1,44 @@
 # dsh-deepseek-chat-panel
 
-Open [DeepSeek's web chat](https://chat.deepseek.com) beside the current session, inside DeepSeek Harness's right Sidebar browser.
-
-DeepSeek's site refuses to be framed (WAF / frame policy), so this plugin does **not** embed an iframe. It reuses the shipped right-Sidebar Browser tab — the same sandboxed Electron `webview` DSH uses for any web page — and only adds the entry points.
+DeepSeek's web chat as a panel inside DeepSeek Harness: its conversation list on the left, the selected chat on the right, in the main column.
 
 ## What it adds
 
-- **Sidebar foot row** above *Settings*, labelled `DeepSeek Chat`. Always visible; it needs a selected session and stays disabled otherwise.
-- Clicking opens `https://chat.deepseek.com/` in the right Sidebar Browser and switches that panel to its **fullscreen presentation**, so DeepSeek's own conversation list and chat box fill the window. The list collapses from DeepSeek's own interface.
-- It also collapses the DSH sidebar, so the chat panel owns the window.
-- Clicking again reopens the same tab instead of stacking webviews.
-- Nothing is added to the composer or to DSH's conversation view: the page keeps its own layout and controls.
+- One icon in the left Sidebar's panel list, labelled `DeepSeek Chat`, next to the built-in *Plugins* and *Schedules* entries (the list's fixed *More* row stays last).
+- Selecting it replaces the conversation column with `https://chat.deepseek.com` in a **dedicated webview**, so DeepSeek's own two-column layout is what you get: the conversation history column (collapsible from the site's own control) and the selected conversation's chat.
+- The DSH sidebar stays exactly as it is; switching back to a conversation or another panel returns the main column and releases the webview.
+
+Nothing is added to the message composer or to DSH's conversation rows.
 
 ## Requirements
 
-- **DSH Desktop** (Electron). The Web profile disables the sidebar Browser by default; there the entry points render as unavailable.
+- **DSH Desktop** (Electron). The webview comes from the Desktop preload's browser bridge and the Desktop main process keeps its sandbox, navigation and permission policy. On the Web profile the panel shows an explanatory note instead.
 - No configuration and no build step.
 
 ## Install
 
 1. Clone this repository.
 2. In DSH Desktop, open the **Plugins** page and use **Add plugin** to install this directory.
-3. Restart DSH (or reload the window). The entry points appear as described above.
+3. Restart DSH. The panel icon appears in the sidebar panel list.
 
 ## Use
 
-1. Select a session.
-2. Click `DeepSeek Chat` above *Settings* in the sidebar foot.
-3. The panel opens fullscreen on `chat.deepseek.com`: sign in the first time, then use DeepSeek's own conversation list and chat box.
-4. Collapse the panel with its own control to return to the DSH conversation; clicking the entry again brings the same tab back.
+1. Click the `DeepSeek Chat` icon in the left Sidebar.
+2. Sign in the first time; afterwards the panel opens DeepSeek's own chat.
+3. Use DeepSeek's conversation list to pick an earlier chat, and its own control to collapse the list.
+4. Switch back to a DSH conversation (or another panel) to leave; the panel reloads the site the next time you open it.
 
 ## Limitations
 
 - Desktop only, as above.
-- Sign-in state lives in the sandboxed Browser partition and does not survive an app restart, so you may need to sign in again after restarting DSH.
-- The DeepSeek page itself starts a new web chat on load; its history belongs to your DeepSeek account, not to this plugin or to DSH.
-- The plugin reads nothing from and proxies nothing to the page: it opens a fixed URL.
-- DeepSeek may show 「使用环境异常」 (unusual environment) because its web client flags the Electron `webview`. A DSH plugin cannot change that: Host plugins run in a separate Node process without Electron access, and the Client has no API for a guest's user agent, so the embedded browser keeps Electron's user agent. Dismiss the notice to keep chatting, or press the Browser tab's open-in-system-browser control for a normal browser environment (no notice, and sign-in persists there).
-- Web-profile entry points stay disabled because a cross-origin frame would be refused by the site.
+- The guest lives only while the panel is selected, so leaving and returning reloads the page; the sign-in survives within the running app only (the partition does not outlive the process).
+- DeepSeek may show 「使用环境异常」 (unusual environment) because its web client flags the Electron `webview`. A DSH plugin cannot change the guest user agent — the Desktop main process fixes the guest preferences — so this notice is expected; dismiss it to keep chatting. Use a normal browser when that matters.
+- The plugin reads nothing from and proxies nothing to the page: it opens a fixed URL in a guest the Desktop app owns.
+- This is not an official DeepSeek client; use the page under DeepSeek's terms.
 
 ## How it works
 
-A single bundle: `cordis.patch.yml` inserts the `deepseek-chat` row, `index.js` is the empty Host half, and `client.js` is the browser half. It registers one seat, `sidebar.footer.action`, and on click calls `ctx.sidebarRight.openTab('browser', { params: { url } })` followed by `ctx.layout.openRightbar(false, true)`. Localized metadata lives in `locale/*.json`; `icon.svg` is the plugin icon.
+`cordis.patch.yml` inserts the `deepseek-chat` row; `index.js` is the empty Host half; `client.js` is the browser half. It registers two slots — `main` (key `deepseek-chat`) and `sidebar.panellist` (id `deepseek-chat`, order 20) — and, when the panel mounts, requests a guest lease from `dshDesktop.browser.acquire()`, creates a `<webview>` with that lease and partition, and loads `chat.deepseek.com` on `dom-ready`. Unmounting removes the guest and releases the lease. Localized metadata lives in `locale/*.json`; `icon.svg` is the plugin icon.
 
 ## License
 
@@ -51,31 +48,36 @@ MIT
 
 # 中文说明
 
-把 DeepSeek 网页版对话贴到 DeepSeek Harness 旁边。
+把 DeepSeek 网页版作为 DSH 的一个面板:主区域里左边是它的会话历史、右边是所选会话的聊天。
 
-DeepSeek 站点会拒绝被 iframe 嵌入,所以本插件不自己做网页容器,而是复用 DSH 自带的右栏浏览器(桌面版的 Electron `webview`),只增加入口。
+## 它加了什么
 
-## 入口
+- 左侧栏面板列表里多一个图标 `DeepSeek Chat`,和内置的「插件」「自动化任务」放在一起(列表末尾固定的「更多」仍在最后)。
+- 选中它,主区域(DSH 对话那一列)换成 `https://chat.deepseek.com` 的**独立 webview**——就是 DeepSeek 自己的两列布局:会话历史列(用它自己的按钮收起)+ 所选会话的聊天。
+- DSH 左侧栏保持原样;切回会话或别的面板就释放 webview、恢复主区域。
 
-- **左侧栏底部、Settings 上方**的一行 `DeepSeek Chat`:始终可见;需要先选中会话,否则置灰。
-- 点击后在当前会话的右侧栏打开 `https://chat.deepseek.com/`,并把该面板切换成**全屏展示**——DeepSeek 自己的会话列表和聊天框就占满主区域,列表可以用网页自己的界面收起。
-- 同时把 DSH 左侧栏收起,整个窗口让给聊天面板。
-- 再次点击会回到已经打开的那个标签,不会叠加新的 webview。
-- 不再往输入框工具行或 DSH 的对话界面里插入任何入口,页面保持它自己的布局和操作。
+输入框和 DSH 的对话区不加任何东西。
 
 ## 安装
 
 1. 克隆本仓库。
-2. 在 DSH Desktop 打开 **插件** 页面,用 **添加插件** 选择这个目录安装。
-3. 重启 DSH(或刷新窗口)。
+2. 在 DSH Desktop 打开 **插件** 页面,用 **添加插件** 选择这个目录。
+3. 重启 DSH,侧栏面板列表里出现图标。
+
+## 使用
+
+1. 点左侧栏的 `DeepSeek Chat` 图标。
+2. 第一次按网页提示登录;之后直接进入网页版。
+3. 用 DeepSeek 自己的会话列表切换历史会话,用它的按钮收起列表。
+4. 切回 DSH 会话或其他面板即可离开;下次打开会重新加载网页。
 
 ## 限制
 
-- 只支持桌面版;Web 版内置浏览器默认关闭,入口显示不可用。
-- 登录状态保存在内置浏览器的沙箱分区里,应用重启后可能需要重新登录。
-- 网页本身每次加载都是新对话,历史在你的 DeepSeek 账号里。
-- 插件不读取、不代理页面内容,只打开固定地址。
-- DeepSeek 可能提示「使用环境异常」:它的网页端会识别 Electron `webview`。插件无法改变这一点——Host 插件跑在独立的 Node 子进程里,拿不到 Electron 的 `app`/`webContents`;客户端也没有修改访客 UA 的接口,所以内置浏览器始终使用 Electron 的 UA。可以关掉该提示继续对话,或用该标签工具栏的「在系统浏览器打开」,那边是正常浏览器环境(没有提示,且登录态持久)。
+- 只支持桌面版(Web 版面板会显示说明文字)。
+- webview 只在面板选中时存在,离开再回来会重新加载页面;登录态只在本次运行内有效(浏览器分区不跨进程)。
+- DeepSeek 可能提示「使用环境异常」:网页端会识别 Electron `webview`,而访客的 webview 偏好由桌面端主进程固定,插件无法修改 UA,所以这条提示属于预期;关掉即可继续用,介意时请用普通浏览器。
+- 插件不读取、不代理页面内容,只在桌面端提供的隔离访客里打开固定地址。
+- 不是 DeepSeek 官方客户端,使用时请遵守 DeepSeek 的服务条款。
 
 ## 许可证
 

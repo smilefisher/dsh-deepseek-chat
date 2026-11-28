@@ -1,11 +1,16 @@
 /**
  * DeepSeek Chat panel (Client half).
  *
- * One entry point in the left Sidebar foot above Settings opens
- * chat.deepseek.com in the shipped right-Sidebar Browser tab and switches that
- * panel to its fullscreen presentation, so DeepSeek's own conversation list and
- * chat box get the whole window instead of a narrow column. Clicking again
- * reopens the same tab rather than stacking webviews.
+ * A global panel, listed in the left Sidebar's panel list, that hosts
+ * chat.deepseek.com in its own Electron webview. Selecting it replaces the
+ * conversation column with DeepSeek's own layout — its conversation list on the
+ * left (collapsible from the site's own UI) and the selected chat on the right —
+ * while the DSH sidebar stays as it is.
+ *
+ * The webview is created here, not by the right-Sidebar Browser, because a
+ * global panel has no tab to attach to. The Desktop preload's browser bridge
+ * issues the guest lease and partition; the Desktop main process still owns the
+ * isolation policy for the guest.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-deepseek-chat-panel',
@@ -14,78 +19,82 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const NS = 'deepseekChat'
+    const PANEL_ID = 'deepseek-chat'
     const CHAT_URL = 'https://chat.deepseek.com/'
+    /** Storage identity for the guest partition: one bucket, one sign-in. */
+    const STORAGE_KEY = 'deepseek-chat-panel'
 
     const COPY = {
       en: {
         label: 'DeepSeek Chat',
-        open: 'Open DeepSeek Chat',
-        failed: 'The right Sidebar browser is unavailable here.',
-        unavailable: 'DeepSeek Chat needs the Desktop Sidebar browser.',
-        needSession: 'Open a session first, then DeepSeek Chat can open.',
+        loading: 'Opening DeepSeek Chat…',
+        failed: 'DeepSeek Chat could not load.',
+        retry: 'Try again',
+        unsupported: 'DeepSeek Chat needs the Desktop app; the Web profile has no embedded browser.',
       },
       zh: {
         label: 'DeepSeek Chat',
-        open: '打开 DeepSeek Chat 网页版',
-        failed: '当前环境没有可用的侧栏浏览器。',
-        unavailable: 'DeepSeek 网页版需要桌面版的内置侧栏浏览器。',
-        needSession: '先打开一个会话,DeepSeek 网页版才能展开。',
+        loading: '正在打开 DeepSeek Chat…',
+        failed: 'DeepSeek Chat 加载失败。',
+        retry: '重试',
+        unsupported: 'DeepSeek Chat 需要桌面版;Web 版没有内置浏览器。',
       },
       ja: {
         label: 'DeepSeek Chat',
-        open: 'DeepSeek Chat を開く',
-        failed: 'この環境ではサイドバーのブラウザーを利用できません。',
-        unavailable: 'DeepSeek Chat はデスクトップ版のサイドバーブラウザーが必要です。',
-        needSession: '先にセッションを開いてください。',
+        loading: 'DeepSeek Chat を開いています…',
+        failed: 'DeepSeek Chat を読み込めませんでした。',
+        retry: '再試行',
+        unsupported: 'DeepSeek Chat はデスクトップ版が必要です。',
       },
       es: {
         label: 'DeepSeek Chat',
-        open: 'Abrir DeepSeek Chat',
-        failed: 'El navegador de la barra lateral no está disponible aquí.',
-        unavailable: 'DeepSeek Chat requiere el navegador de la barra lateral de escritorio.',
-        needSession: 'Abre primero una sesión.',
+        loading: 'Abriendo DeepSeek Chat…',
+        failed: 'No se pudo cargar DeepSeek Chat.',
+        retry: 'Reintentar',
+        unsupported: 'DeepSeek Chat necesita la versión de escritorio.',
       },
       fr: {
         label: 'DeepSeek Chat',
-        open: 'Ouvrir DeepSeek Chat',
-        failed: 'Le navigateur de la barre latérale est indisponible ici.',
-        unavailable: 'DeepSeek Chat nécessite le navigateur de la barre latérale du bureau.',
-        needSession: 'Ouvrez d’abord une session.',
+        loading: 'Ouverture de DeepSeek Chat…',
+        failed: 'Impossible de charger DeepSeek Chat.',
+        retry: 'Réessayer',
+        unsupported: 'DeepSeek Chat nécessite l’application de bureau.',
       },
       de: {
         label: 'DeepSeek Chat',
-        open: 'DeepSeek Chat öffnen',
-        failed: 'Der Seitenleisten-Browser ist hier nicht verfügbar.',
-        unavailable: 'DeepSeek Chat benötigt den Seitenleisten-Browser der Desktop-App.',
-        needSession: 'Öffne zuerst eine Sitzung.',
+        loading: 'DeepSeek Chat wird geöffnet…',
+        failed: 'DeepSeek Chat konnte nicht geladen werden.',
+        retry: 'Erneut versuchen',
+        unsupported: 'DeepSeek Chat benötigt die Desktop-App.',
       },
       ru: {
         label: 'DeepSeek Chat',
-        open: 'Открыть DeepSeek Chat',
-        failed: 'Браузер боковой панели здесь недоступен.',
-        unavailable: 'Для DeepSeek Chat нужен браузер боковой панели настольной версии.',
-        needSession: 'Сначала откройте сессию.',
+        loading: 'Открываем DeepSeek Chat…',
+        failed: 'Не удалось загрузить DeepSeek Chat.',
+        retry: 'Повторить',
+        unsupported: 'Для DeepSeek Chat нужна настольная версия.',
       },
       pt: {
         label: 'DeepSeek Chat',
-        open: 'Abrir DeepSeek Chat',
-        failed: 'O navegador da barra lateral não está disponível aqui.',
-        unavailable: 'O DeepSeek Chat precisa do navegador da barra lateral da versão desktop.',
-        needSession: 'Abra uma sessão primeiro.',
+        loading: 'Abrindo o DeepSeek Chat…',
+        failed: 'Não foi possível carregar o DeepSeek Chat.',
+        retry: 'Tentar novamente',
+        unsupported: 'O DeepSeek Chat precisa da versão desktop.',
       },
     }
 
     const CSS = [
-      '.dsc-foot{display:inline-flex;align-items:center;gap:8px;width:calc(100% + 4px);height:42px;',
-      'margin:8px 1px 0;padding:0 10px 0 8px;border:0;border-radius:12px;background:transparent;',
-      'color:var(--dsw-alias-label-primary);font-family:inherit;font-size:14px;line-height:20px;',
-      'cursor:pointer;overflow:hidden;text-align:left}',
-      '@media (hover:hover){.dsc-foot:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}',
-      '.dsc-foot:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}',
-      '.dsc-foot:disabled{opacity:.45;cursor:default}',
-      '.dsc-foot[data-failed]{box-shadow:inset 0 0 0 1.5px var(--dsw-alias-state-error-primary)}',
-      '.dsc-foot-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.dsc-rail{justify-content:center;gap:0;width:36px;height:36px;margin:0;padding:0;border-radius:50%}',
+      '.dsc-panel{position:relative;display:flex;width:100%;height:100%;min-width:0;min-height:0;',
+      'background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px}',
+      '.dsc-host{position:absolute;inset:0;display:flex}',
+      '.dsc-view{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}',
+      '.dsc-note{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;',
+      'justify-content:center;gap:12px;padding:24px;text-align:center;font-size:13px;line-height:20px;',
+      'color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-base)}',
+      '.dsc-retry{height:30px;padding:0 14px;border:0;border-radius:8px;cursor:pointer;',
+      'background:var(--dsw-alias-brand-primary);color:#fff;font:inherit;font-size:13px}',
+      '.dsc-retry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+      '.dsc-reason{max-width:640px;word-break:break-word;color:var(--dsw-alias-state-error-primary)}',
     ].join('')
 
     /** Speech bubble with a wave: chat plus the DeepSeek blue mark. */
@@ -96,7 +105,7 @@ window.__ModuleLoader__.load({
         height: size,
         'aria-hidden': 'true',
         focusable: 'false',
-        style: { display: 'block', flex: 'none' },
+        style: { display: 'block' },
       },
       h('rect', { x: 6, y: 8, width: 24, height: 17, rx: 6.5, fill: '#4D6BFE' }),
       h('path', { d: 'M12 24h6.5L12 30z', fill: '#4D6BFE' }),
@@ -109,108 +118,123 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    /** Sidebar-foot launcher; visible without a Session, disabled until one exists. */
-    function FooterLauncher({ wide, t, open, available, useMounted }) {
-      const sessionId = useMounted()
-      const [failed, setFailed] = React.useState(false)
-      const ready = available && sessionId !== undefined
-      const hint = !available ? t('unavailable')
-        : sessionId === undefined ? t('needSession')
-          : failed ? t('failed')
-            : t('open')
-      const onClick = () => {
-        try {
-          open()
-          setFailed(false)
-        } catch (error) {
-          console.error('[deepseek-chat] opening the right Sidebar browser failed:', error)
-          setFailed(true)
+    /** Left Sidebar panel icon, drawn at the size the sidebar allocates. */
+    function PanelIcon({ size }) {
+      return h(ChatGlyph, { size: size ?? 18 })
+    }
+
+    /** Global panel body: one leased webview filling the main column. */
+    function ChatPanel({ t }) {
+      const hostRef = React.useRef(null)
+      const [attempt, setAttempt] = React.useState(0)
+      const [phase, setPhase] = React.useState('loading')
+      const [reason, setReason] = React.useState('')
+
+      React.useEffect(() => {
+        const host = hostRef.current
+        if (host === null) return undefined
+        const bridge = globalThis.dshDesktop === undefined ? undefined : globalThis.dshDesktop.browser
+        if (bridge === undefined) {
+          setPhase('unsupported')
+          return undefined
         }
-      }
-      return h(React.Fragment, null,
+        let disposed = false
+        let element = null
+        let lease = null
+        setPhase('loading')
+        setReason('')
+
+        const release = () => {
+          if (element !== null) {
+            element.remove()
+            element = null
+          }
+          if (lease !== null) {
+            const id = lease
+            lease = null
+            void Promise.resolve(bridge.release(id)).catch(() => {})
+          }
+        }
+
+        void (async () => {
+          try {
+            const reservation = await bridge.acquire(STORAGE_KEY)
+            if (disposed) {
+              void Promise.resolve(bridge.release(reservation.lease)).catch(() => {})
+              return
+            }
+            lease = reservation.lease
+            const view = document.createElement('webview')
+            view.className = 'dsc-view'
+            view.setAttribute('name', reservation.lease)
+            view.setAttribute('partition', reservation.partition)
+            view.setAttribute('allowpopups', '')
+            view.setAttribute('src', 'about:blank#' + reservation.lease)
+            view.addEventListener('dom-ready', () => {
+              if (disposed) return
+              void view.loadURL(CHAT_URL).then(() => {
+                if (!disposed) setPhase('ready')
+              }).catch((error) => {
+                if (disposed) return
+                setPhase('failed')
+                setReason(error instanceof Error ? error.message : String(error))
+              })
+            }, { once: true })
+            view.addEventListener('did-fail-load', (event) => {
+              if (disposed || event.isMainFrame !== true || event.errorCode === -3) return
+              setPhase('failed')
+              setReason(event.errorDescription === undefined || event.errorDescription === ''
+                ? String(event.errorCode)
+                : event.errorDescription)
+            })
+            view.addEventListener('did-navigate', () => {
+              if (!disposed) setPhase('ready')
+            })
+            host.append(view)
+            element = view
+          } catch (error) {
+            if (disposed) return
+            setPhase('failed')
+            setReason(error instanceof Error ? error.message : String(error))
+          }
+        })()
+
+        return () => {
+          disposed = true
+          release()
+        }
+      }, [attempt])
+
+      return h('section', { className: 'dsc-panel', 'aria-label': t('label') },
         h('style', null, CSS),
-        h('button', {
-          type: 'button',
-          className: wide === false ? 'dsc-foot dsc-rail' : 'dsc-foot',
-          title: hint,
-          'aria-label': t('open'),
-          disabled: !ready,
-          'data-failed': failed ? '' : undefined,
-          onClick,
-        },
-        h(ChatGlyph, { size: 18 }),
-        wide === false ? null : h('span', { className: 'dsc-foot-label' }, t('label'))))
+        h('div', { className: 'dsc-host', ref: hostRef }),
+        phase === 'loading' ? h('div', { className: 'dsc-note' }, t('loading')) : null,
+        phase === 'unsupported' ? h('div', { className: 'dsc-note' }, t('unsupported')) : null,
+        phase === 'failed'
+          ? h('div', { className: 'dsc-note' },
+            h('span', null, t('failed')),
+            reason === '' ? null : h('span', { className: 'dsc-reason' }, reason),
+            h('button', { type: 'button', className: 'dsc-retry', onClick: () => { setAttempt(n => n + 1) } }, t('retry')))
+          : null)
     }
 
     return {
-      inject: ['slots', 'locale', 'sidebarRight', 'layout'],
+      inject: ['slots', 'locale'],
       apply(ctx) {
-        // The shipped Browser is a real webview only in the Desktop app; on the
-        // Web profile a frame would be refused by the site's WAF.
-        const bridge = globalThis.dshDesktop
-        const available = typeof bridge === 'object' && bridge !== null
-          && bridge.protocolVersion === 1 && bridge.browser !== undefined
-
-        const fullscreen = () => {
-          try {
-            ctx.layout.openRightbar(false, true)
-          } catch (error) {
-            console.error('[deepseek-chat] switching the panel to fullscreen failed:', error)
-          }
-        }
-
-        // Chat mode: put the DSH sidebar away so the chat panel owns the window.
-        // The frame only carries the marker while the column is collapsed, so an
-        // absent marker means it is expanded.
-        const collapseSidebar = () => {
-          try {
-            if (document.querySelector('[data-sidebar-collapsed]') !== null) return
-            ctx.layout.toggleSidebar()
-          } catch (error) {
-            console.error('[deepseek-chat] collapsing the DSH sidebar failed:', error)
-          }
-        }
-
-        // One remembered Browser tab per Session: a repeat click reveals it
-        // instead of stacking another live webview.
-        const owned = new Map()
-        const openIn = (sessionId) => {
-          const inventory = ctx.sidebarRight.openTabs
-          const rows = inventory.getSnapshot()
-          const remembered = owned.get(sessionId)
-          if (remembered !== undefined && rows.some(row => row.sessionId === sessionId && row.tabId === remembered)) {
-            if (!ctx.sidebarRight.isExpanded()) ctx.sidebarRight.toggleExpanded()
-            ctx.sidebarRight.focus(remembered)
-            collapseSidebar()
-            fullscreen()
-            return
-          }
-          const before = new Set(rows.filter(row => row.sessionId === sessionId).map(row => row.tabId))
-          ctx.sidebarRight.openTab('browser', { params: { url: CHAT_URL } })
-          const opened = inventory.getSnapshot().find(row => row.sessionId === sessionId && !before.has(row.tabId))
-          if (opened !== undefined) owned.set(sessionId, opened.tabId)
-          collapseSidebar()
-          fullscreen()
-        }
-        const openCurrent = () => {
-          const sessionId = ctx.sidebarRight.mounted.getSnapshot()
-          if (sessionId === undefined) throw new Error('no Session is on screen')
-          openIn(sessionId)
-        }
-        const mounted = ctx.sidebarRight.mounted
-        const useMounted = () => React.useSyncExternalStore(
-          (notify) => mounted.subscribe(notify),
-          () => mounted.getSnapshot(),
-        )
-
+        const t = ctx.locale.bind(NS)
         ctx.effect(() => ctx.locale.register(NS, COPY), 'deepseek-chat: copy')
-        ctx.effect(() => ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-          name: 'sidebar.footer.action',
-          id: 'deepseek-chat',
-          order: 10,
+        ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: PANEL_ID,
           locale: NS,
-          inject: () => ({ open: openCurrent, available, useMounted }),
-        }, FooterLauncher)), 'deepseek-chat: sidebar foot')
+        }, ChatPanel)), 'deepseek-chat: main panel')
+        ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: PANEL_ID,
+          order: 20,
+          locale: NS,
+          label: () => t('label'),
+        }, PanelIcon)), 'deepseek-chat: sidebar panel icon')
       },
     }
   },

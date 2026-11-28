@@ -39,6 +39,79 @@ window.__ModuleLoader__.load({
       return `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${engine} Safari/537.36`
     }
 
+    /** Guest sign-in snapshot: cookies and localStorage, kept in this app's localStorage. */
+    const SESSION_KEY = 'dsh-deepseek-chat-panel.session.v1'
+    /** Where the snapshot is valid; the guest's own origin. */
+    const SITE_ORIGIN = 'https://chat.deepseek.com'
+
+    /** Runs inside the guest: read its cookies and localStorage. */
+    const SNAPSHOT_SCRIPT = `(() => {
+      try {
+        const storage = {}
+        for (let index = 0; index < localStorage.length; index += 1) {
+          const key = localStorage.key(index)
+          if (key !== null) storage[key] = localStorage.getItem(key)
+        }
+        return JSON.stringify({ cookies: document.cookie || '', storage })
+      } catch (error) {
+        return ''
+      }
+    })()`
+
+    /**
+     * Runs inside the guest: write a stored snapshot back into this origin.
+     * @param session - cookies and localStorage captured earlier.
+     * @returns script text for the guest.
+     */
+    function restoreScript(session) {
+      const literal = JSON.stringify(session ?? { cookies: '', storage: {} })
+      return `(() => {
+        try {
+          const saved = ${literal}
+          const storage = saved && typeof saved.storage === 'object' && saved.storage !== null ? saved.storage : {}
+          let changed = false
+          for (const key of Object.keys(storage)) {
+            const value = storage[key]
+            if (typeof value !== 'string') continue
+            if (localStorage.getItem(key) === value) continue
+            localStorage.setItem(key, value)
+            changed = true
+          }
+          const cookies = saved && typeof saved.cookies === 'string' ? saved.cookies : ''
+          for (const pair of cookies.split(';')) {
+            const trimmed = pair.trim()
+            if (trimmed === '' || trimmed.indexOf('=') === -1) continue
+            document.cookie = trimmed + '; path=/; domain=.deepseek.com; secure'
+          }
+          return changed ? 'restored' : 'unchanged'
+        } catch (error) {
+          return 'failed'
+        }
+      })()`
+    }
+
+    /** @returns the stored snapshot, or undefined when none was written. */
+    function readSession() {
+      try {
+        const raw = window.localStorage.getItem(SESSION_KEY)
+        if (raw === null || raw === '') return undefined
+        const parsed = JSON.parse(raw)
+        return parsed !== null && typeof parsed === 'object' ? parsed : undefined
+      } catch (error) {
+        console.error('[deepseek-chat] reading the stored session failed:', error)
+        return undefined
+      }
+    }
+
+    /** @param session - snapshot to keep for the next app run. */
+    function writeSession(session) {
+      try {
+        window.localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+      } catch (error) {
+        console.error('[deepseek-chat] saving the session snapshot failed:', error)
+      }
+    }
+
     const COPY = {
       en: {
         label: 'DeepSeek Chat',
@@ -183,6 +256,7 @@ window.__ModuleLoader__.load({
         let disposed = false
         let element = null
         let lease = null
+        let snapshotTimer = null
         setPhase('loading')
         setReason('')
 
@@ -237,9 +311,41 @@ window.__ModuleLoader__.load({
                 ? String(event.errorCode)
                 : event.errorDescription)
             })
+            let restored = false
+            const atSite = () => {
+              try {
+                return typeof view.getURL === 'function' && String(view.getURL()).startsWith(SITE_ORIGIN)
+              } catch (error) {
+                return false
+              }
+            }
+            const run = (code) => {
+              if (typeof view.executeJavaScript !== 'function') return Promise.resolve(undefined)
+              return Promise.resolve(view.executeJavaScript(code)).catch(() => undefined)
+            }
+            view.addEventListener('did-stop-loading', () => {
+              if (disposed || !atSite()) return
+              setPhase('ready')
+              void run(restoreScript(readSession())).then((outcome) => {
+                if (disposed || restored || outcome !== 'restored') return
+                restored = true
+                try { view.reload() } catch (error) { console.error('[deepseek-chat] reloading after the session restore failed:', error) }
+              }).then(() => run(SNAPSHOT_SCRIPT)).then((raw) => {
+                if (disposed || typeof raw !== 'string' || raw === '') return
+                try { writeSession(JSON.parse(raw)) } catch (error) { console.error('[deepseek-chat] parsing the session snapshot failed:', error) }
+              })
+            })
             view.addEventListener('did-navigate', () => {
               if (!disposed) setPhase('ready')
             })
+            // Sign-in happens in place, so keep a fresh snapshot while the panel is open.
+            snapshotTimer = setInterval(() => {
+              if (disposed || !atSite()) return
+              void run(SNAPSHOT_SCRIPT).then((raw) => {
+                if (disposed || typeof raw !== 'string' || raw === '') return
+                try { writeSession(JSON.parse(raw)) } catch (error) { console.error('[deepseek-chat] parsing the session snapshot failed:', error) }
+              })
+            }, 15000)
             host.append(view)
             element = view
             viewRef.current = view
@@ -252,6 +358,7 @@ window.__ModuleLoader__.load({
 
         return () => {
           disposed = true
+          if (snapshotTimer !== null) clearInterval(snapshotTimer)
           release()
         }
       }, [attempt])

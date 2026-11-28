@@ -45,6 +45,8 @@ window.__ModuleLoader__.load({
         loading: 'Opening DeepSeek Chat…',
         failed: 'DeepSeek Chat could not load.',
         retry: 'Try again',
+        reload: 'Reload page',
+        external: 'Open in system browser',
         unsupported: 'DeepSeek Chat needs the Desktop app; the Web profile has no embedded browser.',
       },
       zh: {
@@ -52,6 +54,8 @@ window.__ModuleLoader__.load({
         loading: '正在打开 DeepSeek Chat…',
         failed: 'DeepSeek Chat 加载失败。',
         retry: '重试',
+        reload: '重新加载页面',
+        external: '在系统浏览器打开',
         unsupported: 'DeepSeek Chat 需要桌面版;Web 版没有内置浏览器。',
       },
       ja: {
@@ -59,6 +63,8 @@ window.__ModuleLoader__.load({
         loading: 'DeepSeek Chat を開いています…',
         failed: 'DeepSeek Chat を読み込めませんでした。',
         retry: '再試行',
+        reload: '再読み込み',
+        external: 'システムブラウザーで開く',
         unsupported: 'DeepSeek Chat はデスクトップ版が必要です。',
       },
       es: {
@@ -66,6 +72,8 @@ window.__ModuleLoader__.load({
         loading: 'Abriendo DeepSeek Chat…',
         failed: 'No se pudo cargar DeepSeek Chat.',
         retry: 'Reintentar',
+        reload: 'Recargar página',
+        external: 'Abrir en el navegador del sistema',
         unsupported: 'DeepSeek Chat necesita la versión de escritorio.',
       },
       fr: {
@@ -73,6 +81,8 @@ window.__ModuleLoader__.load({
         loading: 'Ouverture de DeepSeek Chat…',
         failed: 'Impossible de charger DeepSeek Chat.',
         retry: 'Réessayer',
+        reload: 'Recharger la page',
+        external: 'Ouvrir dans le navigateur du système',
         unsupported: 'DeepSeek Chat nécessite l’application de bureau.',
       },
       de: {
@@ -80,6 +90,8 @@ window.__ModuleLoader__.load({
         loading: 'DeepSeek Chat wird geöffnet…',
         failed: 'DeepSeek Chat konnte nicht geladen werden.',
         retry: 'Erneut versuchen',
+        reload: 'Seite neu laden',
+        external: 'Im Systembrowser öffnen',
         unsupported: 'DeepSeek Chat benötigt die Desktop-App.',
       },
       ru: {
@@ -87,6 +99,8 @@ window.__ModuleLoader__.load({
         loading: 'Открываем DeepSeek Chat…',
         failed: 'Не удалось загрузить DeepSeek Chat.',
         retry: 'Повторить',
+        reload: 'Перезагрузить страницу',
+        external: 'Открыть в системном браузере',
         unsupported: 'Для DeepSeek Chat нужна настольная версия.',
       },
       pt: {
@@ -94,14 +108,26 @@ window.__ModuleLoader__.load({
         loading: 'Abrindo o DeepSeek Chat…',
         failed: 'Não foi possível carregar o DeepSeek Chat.',
         retry: 'Tentar novamente',
+        reload: 'Recarregar página',
+        external: 'Abrir no navegador do sistema',
         unsupported: 'O DeepSeek Chat precisa da versão desktop.',
       },
     }
 
     const CSS = [
-      '.dsc-panel{position:relative;display:flex;width:100%;height:100%;min-width:0;min-height:0;',
+      '.dsc-panel{display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;',
       'background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-size:14px}',
-      '.dsc-host{position:absolute;inset:0;display:flex}',
+      '.dsc-bar{flex:none;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px 0 12px;',
+      'border-bottom:0.5px solid var(--dsw-alias-border-l1);-webkit-app-region:drag;user-select:none}',
+      '.dsc-bar-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
+      'font-size:13px;color:var(--dsw-alias-label-secondary);pointer-events:none}',
+      '.dsc-bar-actions{margin-left:auto;display:flex;align-items:center;gap:6px;-webkit-app-region:no-drag}',
+      '.dsc-bar-btn{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;',
+      'border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '@media (hover:hover){.dsc-bar-btn:hover{background:var(--dsw-alias-interactive-bg-hover);',
+      'color:var(--dsw-alias-label-primary)}}',
+      '.dsc-bar-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+      '.dsc-host{position:relative;flex:1;min-height:0;display:flex}',
       '.dsc-view{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}',
       '.dsc-note{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;',
       'justify-content:center;gap:12px;padding:24px;text-align:center;font-size:13px;line-height:20px;',
@@ -141,6 +167,7 @@ window.__ModuleLoader__.load({
     /** Global panel body: one leased webview filling the main column. */
     function ChatPanel({ t }) {
       const hostRef = React.useRef(null)
+      const viewRef = React.useRef(null)
       const [attempt, setAttempt] = React.useState(0)
       const [phase, setPhase] = React.useState('loading')
       const [reason, setReason] = React.useState('')
@@ -163,6 +190,7 @@ window.__ModuleLoader__.load({
           if (element !== null) {
             element.remove()
             element = null
+            viewRef.current = null
           }
           if (lease !== null) {
             const id = lease
@@ -214,6 +242,7 @@ window.__ModuleLoader__.load({
             })
             host.append(view)
             element = view
+            viewRef.current = view
           } catch (error) {
             if (disposed) return
             setPhase('failed')
@@ -227,8 +256,23 @@ window.__ModuleLoader__.load({
         }
       }, [attempt])
 
+      const reload = () => {
+        const view = viewRef.current
+        if (view !== null && typeof view.reload === 'function') view.reload()
+        else setAttempt(n => n + 1)
+      }
+      const openExternal = () => { window.open(CHAT_URL, '_blank') }
       return h('section', { className: 'dsc-panel', 'aria-label': t('label') },
         h('style', null, CSS),
+        h('div', { className: 'dsc-bar' },
+          h('span', { className: 'dsc-bar-title' }, t('label')),
+          h('div', { className: 'dsc-bar-actions' },
+            h('button', { type: 'button', className: 'dsc-bar-btn', title: t('reload'), 'aria-label': t('reload'), onClick: reload },
+              h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none' },
+                h('path', { d: 'M13 8a5 5 0 1 1-1.6-3.7M13 2.5V6h-3.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }))),
+            h('button', { type: 'button', className: 'dsc-bar-btn', title: t('external'), 'aria-label': t('external'), onClick: openExternal },
+              h('svg', { viewBox: '0 0 16 16', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none' },
+                h('path', { d: 'M6 3h7v7M13 3 6.5 9.5M11 11.5V13H3V5h1.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }))))),
         h('div', { className: 'dsc-host', ref: hostRef }),
         phase === 'loading' ? h('div', { className: 'dsc-note' }, t('loading')) : null,
         phase === 'unsupported' ? h('div', { className: 'dsc-note' }, t('unsupported')) : null,

@@ -6,6 +6,7 @@ DeepSeek's web chat as a panel inside DeepSeek Harness: its conversation list on
 
 - One icon in the left Sidebar's panel list, labelled `DeepSeek Chat`, next to the built-in *Plugins* and *Schedules* entries (the list's fixed *More* row stays last).
 - Selecting it replaces the conversation column with `https://chat.deepseek.com` in a **dedicated webview**, so DeepSeek's own two-column layout is what you get: the conversation history column (collapsible from the site's own control) and the selected conversation's chat.
+- A slim title bar above the page keeps the window draggable (the panel replaces DSH's own drag row) and carries Reload and Open-in-system-browser.
 - The DSH sidebar stays exactly as it is; switching back to a conversation or another panel returns the main column and releases the webview.
 
 Nothing is added to the message composer or to DSH's conversation rows.
@@ -31,7 +32,7 @@ Nothing is added to the message composer or to DSH's conversation rows.
 ## Limitations
 
 - Desktop only, as above.
-- The guest lives only while the panel is selected, so leaving and returning reloads the page; the sign-in survives within the running app only (the partition does not outlive the process).
+- The guest lives only while the panel is selected, so leaving and returning reloads the page; the sign-in survives within the running app only (the partition does not outlive the process, so a restart asks you to sign in again).
 - DeepSeek may show 「使用环境异常」 (unusual environment) because its web client flags the embedded Electron browser. This plugin owns its guest, so it sets a plain Chromium user agent on it (the `Electron/` and app product tokens removed, every platform token kept). That normally removes the notice; if DeepSeek still flags the environment, dismiss it and keep chatting, or use a normal browser.
 - The plugin reads nothing from and proxies nothing to the page: it opens a fixed URL in a guest the Desktop app owns.
 - This is not an official DeepSeek client; use the page under DeepSeek's terms.
@@ -54,6 +55,7 @@ MIT
 
 - 左侧栏面板列表里多一个图标 `DeepSeek Chat`,和内置的「插件」「自动化任务」放在一起(列表末尾固定的「更多」仍在最后)。
 - 选中它,主区域(DSH 对话那一列)换成 `https://chat.deepseek.com` 的**独立 webview**——就是 DeepSeek 自己的两列布局:会话历史列(用它自己的按钮收起)+ 所选会话的聊天。
+- 页面顶部有一条细标题栏:它让窗口可以继续拖动(面板顶掉了 DSH 原来的拖拽行),右侧有重新加载和在系统浏览器打开两个按钮。
 - DSH 左侧栏保持原样;切回会话或别的面板就释放 webview、恢复主区域。
 
 输入框和 DSH 的对话区不加任何东西。
@@ -74,7 +76,7 @@ MIT
 ## 限制
 
 - 只支持桌面版(Web 版面板会显示说明文字)。
-- webview 只在面板选中时存在,离开再回来会重新加载页面;登录态只在本次运行内有效(浏览器分区不跨进程)。
+- webview 只在面板选中时存在,离开再回来会重新加载页面;登录态只在本次运行内有效(浏览器分区是内存分区、不跨进程,所以每次重启 DSH 都要重新登录)。
 - DeepSeek 可能提示「使用环境异常」:网页端会识别内嵌的 Electron 浏览器。这个 webview 由本插件创建,所以会给它设置一个普通 Chromium 的 UA(去掉 `Electron/` 和产品名标记,保留真实的平台与内核标记),通常可以消除该提示;若仍被判定环境异常,关掉提示继续用,或改用普通浏览器。
 - 插件不读取、不代理页面内容,只在桌面端提供的隔离访客里打开固定地址。
 - 不是 DeepSeek 官方客户端,使用时请遵守 DeepSeek 的服务条款。

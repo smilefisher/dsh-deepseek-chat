@@ -271,6 +271,9 @@ window.__ModuleLoader__.load({
       'background:var(--dsw-alias-brand-primary);color:#fff;font:inherit;font-size:13px}',
       '.dsc-retry:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
       '.dsc-reason{max-width:640px;word-break:break-word;color:var(--dsw-alias-state-error-primary)}',
+      '.dsc-spin{width:18px;height:18px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);border-top-color:var(--dsw-alias-brand-primary);animation:dsc-spin .9s linear infinite}',
+      '@keyframes dsc-spin{to{transform:rotate(360deg)}}',
+      '@media (prefers-reduced-motion: reduce){.dsc-spin{animation-duration:2.4s}}',
       '.dsc-panel{position:relative}',
       '.dsc-diag{position:absolute;top:36px;left:0;right:0;bottom:0;z-index:6;display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--dsw-alias-bg-base)}',
       '.dsc-diag-head{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
@@ -527,7 +530,9 @@ window.__ModuleLoader__.load({
                 h('path', { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })))),
           h('pre', null, (hostNote === '' ? '' : hostNote + '\n\n') + (diag === '' ? t('loading') : diag)))
           : null,
-        phase === 'loading' && !revealed ? h('div', { className: 'dsc-note' }, t('restoring')) : null,
+        !revealed && phase !== 'failed' && phase !== 'unsupported'
+          ? h('div', { className: 'dsc-note' }, h('span', { className: 'dsc-spin', 'aria-hidden': 'true' }), h('span', null, t('restoring')))
+          : null,
         phase === 'unsupported' ? h('div', { className: 'dsc-note' }, t('unsupported')) : null,
         phase === 'failed'
           ? h('div', { className: 'dsc-note' },

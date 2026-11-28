@@ -7,9 +7,9 @@ DeepSeek's site refuses to be framed (WAF / frame policy), so this plugin does *
 ## What it adds
 
 - **Sidebar foot row** above *Settings*, labelled `DeepSeek Chat`. Always visible; it needs a selected session and stays disabled otherwise.
-- **Composer button** in the tool row at the bottom left of the message box, next to `+`. Visible once a session exists (a brand-new session has no id until the first message, so this seat is absent then).
-
-Both open `https://chat.deepseek.com/` in the right Sidebar and expand it. Clicking again focuses the tab this plugin already opened instead of stacking live webviews.
+- Clicking opens `https://chat.deepseek.com/` in the right Sidebar Browser and switches that panel to its **fullscreen presentation**, so DeepSeek's own conversation list and chat box fill the window. The list collapses from DeepSeek's own interface.
+- Clicking again reopens the same tab instead of stacking webviews.
+- Nothing is added to the composer or to DSH's conversation view: the page keeps its own layout and controls.
 
 ## Requirements
 
@@ -25,9 +25,9 @@ Both open `https://chat.deepseek.com/` in the right Sidebar and expand it. Click
 ## Use
 
 1. Select a session.
-2. Click `DeepSeek Chat` in the sidebar foot, or the blue bubble in the composer.
-3. Sign in on the page the first time.
-4. Use the right Sidebar's fullscreen control when you want more room.
+2. Click `DeepSeek Chat` above *Settings* in the sidebar foot.
+3. The panel opens fullscreen on `chat.deepseek.com`: sign in the first time, then use DeepSeek's own conversation list and chat box.
+4. Collapse the panel with its own control to return to the DSH conversation; clicking the entry again brings the same tab back.
 
 ## Limitations
 
@@ -40,7 +40,7 @@ Both open `https://chat.deepseek.com/` in the right Sidebar and expand it. Click
 
 ## How it works
 
-A single bundle: `cordis.patch.yml` inserts the `deepseek-chat` row, `index.js` is the empty Host half, and `client.js` is the browser half. It registers into two slots — `sidebar.footer.action` and `conversation.input.left` — and calls `ctx.sidebarRight.openTab('browser', { params: { url } })`. Localized metadata lives in `locale/*.json`; `icon.svg` is the plugin icon.
+A single bundle: `cordis.patch.yml` inserts the `deepseek-chat` row, `index.js` is the empty Host half, and `client.js` is the browser half. It registers one seat, `sidebar.footer.action`, and on click calls `ctx.sidebarRight.openTab('browser', { params: { url } })` followed by `ctx.layout.openRightbar(false, true)`. Localized metadata lives in `locale/*.json`; `icon.svg` is the plugin icon.
 
 ## License
 
@@ -57,9 +57,9 @@ DeepSeek 站点会拒绝被 iframe 嵌入,所以本插件不自己做网页容�
 ## 入口
 
 - **左侧栏底部、Settings 上方**的一行 `DeepSeek Chat`:始终可见;需要先选中会话,否则置灰。
-- **输入框左下角工具行**(`+` 按钮右侧)的蓝色气泡按钮:会话开始后才出现(新会话在发出第一条消息前还没有会话编号)。
-
-两处都会在当前会话的右侧栏打开 `https://chat.deepseek.com/` 并展开该栏。再次点击会聚焦已经打开的那个标签,不会叠加。
+- 点击后在当前会话的右侧栏打开 `https://chat.deepseek.com/`,并把该面板切换成**全屏展示**——DeepSeek 自己的会话列表和聊天框就占满主区域,列表可以用网页自己的界面收起。
+- 再次点击会回到已经打开的那个标签,不会叠加新的 webview。
+- 不再往输入框工具行或 DSH 的对话界面里插入任何入口,页面保持它自己的布局和操作。
 
 ## 安装
 

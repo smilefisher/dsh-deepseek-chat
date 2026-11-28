@@ -1,11 +1,11 @@
 /**
- * DeepSeek Chat shortcut (Client half).
+ * DeepSeek Chat panel (Client half).
  *
- * Two entry points share one action: a compact button in the composer tool row
- * (available once a Session exists) and a labelled row in the left Sidebar foot
- * above Settings (always visible). Both open chat.deepseek.com in the right
- * Sidebar Browser tab, reusing the shipped sandboxed webview instead of
- * embedding a cross-origin iframe.
+ * One entry point in the left Sidebar foot above Settings opens
+ * chat.deepseek.com in the shipped right-Sidebar Browser tab and switches that
+ * panel to its fullscreen presentation, so DeepSeek's own conversation list and
+ * chat box get the whole window instead of a narrow column. Clicking again
+ * reopens the same tab rather than stacking webviews.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-deepseek-chat-panel',
@@ -22,14 +22,14 @@ window.__ModuleLoader__.load({
         open: 'Open DeepSeek Chat',
         failed: 'The right Sidebar browser is unavailable here.',
         unavailable: 'DeepSeek Chat needs the Desktop Sidebar browser.',
-        needSession: 'Open a session first, then DeepSeek Chat can sit beside it.',
+        needSession: 'Open a session first, then DeepSeek Chat can open.',
       },
       zh: {
         label: 'DeepSeek Chat',
         open: '打开 DeepSeek Chat 网页版',
         failed: '当前环境没有可用的侧栏浏览器。',
         unavailable: 'DeepSeek 网页版需要桌面版的内置侧栏浏览器。',
-        needSession: '先打开一个会话,DeepSeek 网页版才能贴在旁边。',
+        needSession: '先打开一个会话,DeepSeek 网页版才能展开。',
       },
       ja: {
         label: 'DeepSeek Chat',
@@ -76,13 +76,6 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = [
-      '.dsc-open{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;',
-      'border-radius:999px;background:var(--dsw-specific-selector);color:var(--dsw-alias-label-primary);',
-      'cursor:pointer}',
-      '@media (hover:hover){.dsc-open:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid)}}',
-      '.dsc-open:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
-      '.dsc-open:disabled{opacity:.45;cursor:default}',
-      '.dsc-open[data-failed]{box-shadow:inset 0 0 0 1.5px var(--dsw-alias-state-error-primary)}',
       '.dsc-foot{display:inline-flex;align-items:center;gap:8px;width:calc(100% + 4px);height:42px;',
       'margin:8px 1px 0;padding:0 10px 0 8px;border:0;border-radius:12px;background:transparent;',
       'color:var(--dsw-alias-label-primary);font-family:inherit;font-size:14px;line-height:20px;',
@@ -116,47 +109,24 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    /** Shared click handling: open, and report a failure in place instead of throwing. */
-    function useLauncher(t, open) {
-      return React.useCallback(() => {
-        try {
-          open()
-          return true
-        } catch (error) {
-          console.error('[deepseek-chat] opening the right Sidebar browser failed:', error)
-          return false
-        }
-      }, [open])
-    }
-
-    /** Compact launcher inside the composer tool row. */
-    function ComposerButton({ t, open, available }) {
-      const [failed, setFailed] = React.useState(false)
-      const launch = useLauncher(t, open)
-      const label = failed ? `${t('open')} — ${t('failed')}` : available ? t('open') : `${t('open')} — ${t('unavailable')}`
-      return h(React.Fragment, null,
-        h('style', null, CSS),
-        h('button', {
-          type: 'button',
-          className: 'dsc-open',
-          title: label,
-          'aria-label': t('open'),
-          disabled: !available,
-          'data-failed': failed ? '' : undefined,
-          onClick: () => { if (!launch()) setFailed(true) },
-        }, h(ChatGlyph, { size: 16 })))
-    }
-
-    /** Labelled launcher in the Sidebar foot; visible without a Session. */
+    /** Sidebar-foot launcher; visible without a Session, disabled until one exists. */
     function FooterLauncher({ wide, t, open, available, useMounted }) {
       const sessionId = useMounted()
       const [failed, setFailed] = React.useState(false)
-      const launch = useLauncher(t, open)
       const ready = available && sessionId !== undefined
       const hint = !available ? t('unavailable')
         : sessionId === undefined ? t('needSession')
           : failed ? t('failed')
             : t('open')
+      const onClick = () => {
+        try {
+          open()
+          setFailed(false)
+        } catch (error) {
+          console.error('[deepseek-chat] opening the right Sidebar browser failed:', error)
+          setFailed(true)
+        }
+      }
       return h(React.Fragment, null,
         h('style', null, CSS),
         h('button', {
@@ -166,20 +136,28 @@ window.__ModuleLoader__.load({
           'aria-label': t('open'),
           disabled: !ready,
           'data-failed': failed ? '' : undefined,
-          onClick: () => { if (!launch()) setFailed(true) },
+          onClick,
         },
         h(ChatGlyph, { size: 18 }),
         wide === false ? null : h('span', { className: 'dsc-foot-label' }, t('label'))))
     }
 
     return {
-      inject: ['slots', 'locale', 'sidebarRight'],
+      inject: ['slots', 'locale', 'sidebarRight', 'layout'],
       apply(ctx) {
         // The shipped Browser is a real webview only in the Desktop app; on the
         // Web profile a frame would be refused by the site's WAF.
         const bridge = globalThis.dshDesktop
         const available = typeof bridge === 'object' && bridge !== null
           && bridge.protocolVersion === 1 && bridge.browser !== undefined
+
+        const fullscreen = () => {
+          try {
+            ctx.layout.openRightbar(false, true)
+          } catch (error) {
+            console.error('[deepseek-chat] switching the panel to fullscreen failed:', error)
+          }
+        }
 
         // One remembered Browser tab per Session: a repeat click reveals it
         // instead of stacking another live webview.
@@ -191,12 +169,14 @@ window.__ModuleLoader__.load({
           if (remembered !== undefined && rows.some(row => row.sessionId === sessionId && row.tabId === remembered)) {
             if (!ctx.sidebarRight.isExpanded()) ctx.sidebarRight.toggleExpanded()
             ctx.sidebarRight.focus(remembered)
+            fullscreen()
             return
           }
           const before = new Set(rows.filter(row => row.sessionId === sessionId).map(row => row.tabId))
           ctx.sidebarRight.openTab('browser', { params: { url: CHAT_URL } })
           const opened = inventory.getSnapshot().find(row => row.sessionId === sessionId && !before.has(row.tabId))
           if (opened !== undefined) owned.set(sessionId, opened.tabId)
+          fullscreen()
         }
         const openCurrent = () => {
           const sessionId = ctx.sidebarRight.mounted.getSnapshot()
@@ -210,13 +190,6 @@ window.__ModuleLoader__.load({
         )
 
         ctx.effect(() => ctx.locale.register(NS, COPY), 'deepseek-chat: copy')
-        ctx.effect(() => ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
-          name: 'conversation.input.left',
-          id: 'deepseek-chat',
-          order: 10,
-          locale: NS,
-          inject: (sessionId) => ({ open: () => openIn(sessionId), available }),
-        }, ComposerButton)), 'deepseek-chat: composer button')
         ctx.effect(() => ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
           name: 'sidebar.footer.action',
           id: 'deepseek-chat',

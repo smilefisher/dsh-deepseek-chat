@@ -364,6 +364,10 @@ window.__ModuleLoader__.load({
               return
             }
             lease = reservation.lease
+            const saved = readSession()
+            const startUrl = saved !== undefined && typeof saved.url === 'string' && saved.url.startsWith(SITE)
+              ? saved.url
+              : CHAT_URL
             const view = document.createElement('webview')
             view.className = 'dsc-view'
             view.setAttribute('name', reservation.lease)
@@ -379,7 +383,7 @@ window.__ModuleLoader__.load({
               } catch (error) {
                 console.error('[deepseek-chat] setting the guest user agent failed:', error)
               }
-              void view.loadURL(CHAT_URL).then(() => {
+              void view.loadURL(startUrl).then(() => {
                 if (!disposed) setPhase('ready')
               }).catch((error) => {
                 if (disposed) return
@@ -446,6 +450,10 @@ window.__ModuleLoader__.load({
                     setHostNote('restore: ' + restoreOutcome + ' | token: no | snapshot: skipped')
                     return
                   }
+                  try {
+                    const current = String(view.getURL())
+                    if (current.startsWith(SITE)) parsed.url = current
+                  } catch (error) {}
                   writeSession(parsed)
                   setHostNote('restore: ' + restoreOutcome + ' | token: yes | snapshot: saved(' + Object.keys(parsed.storage ?? {}).length + ')')
                   pollChat(0, 40)
@@ -454,7 +462,7 @@ window.__ModuleLoader__.load({
                 }
               }).catch(() => {})
             }
-            const session = readSession()
+            const session = saved
             restoreOutcome = session === undefined ? 'none' : 'pending'
             // Write the snapshot as soon as the site's document commits, before
             // its scripts boot, so most opens take one page load instead of two.

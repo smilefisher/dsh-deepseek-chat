@@ -26,7 +26,7 @@ Nothing is added to the message composer or to DSH's conversation rows.
 
 1. Click the `DeepSeek Chat` icon in the left Sidebar.
 2. Sign in the first time; the snapshot keeps you signed in on later DSH starts. The snapshot is written as the site's document commits — before its scripts boot — so most opens take a single page load; only when the page already started does it reload once. While that happens the guest stays hidden behind a "Restoring your sign-in…" note.
-3. Use DeepSeek's conversation list to pick an earlier chat, and its own control to collapse the list.
+3. Use DeepSeek's conversation list to pick an earlier chat, and its own control to collapse the list. The plugin remembers the page you were on and reopens it next time.
 4. Switch back to a DSH conversation (or another panel) to leave; the panel reloads the site the next time you open it.
 
 ## Limitations
@@ -72,7 +72,7 @@ MIT
 
 1. 点左侧栏的 `DeepSeek Chat` 图标。
 2. 第一次按网页提示登录;之后的 DSH 重启会沿用快照,通常不必再登录。快照在**页面文档提交时**(脚本还没跑起来)就写回去,所以多数情况只加载一次;只有页面已经先启动、没吃到令牌时才补一次重载。这期间访客页面是隐藏的,只显示一行「正在恢复登录状态…」。
-3. 用 DeepSeek 自己的会话列表切换历史会话,用它的按钮收起列表。
+3. 用 DeepSeek 自己的会话列表切换历史会话,用它的按钮收起列表。插件会记住你最后停留的页面,下次直接打开它。
 4. 切回 DSH 会话或其他面板即可离开;下次打开会重新加载网页。
 
 ## 限制

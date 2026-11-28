@@ -318,6 +318,7 @@ window.__ModuleLoader__.load({
       const [diagOpen, setDiagOpen] = React.useState(false)
       const [hostNote, setHostNote] = React.useState('')
       const [revealed, setRevealed] = React.useState(false)
+      const [showHint, setShowHint] = React.useState(false)
 
       React.useEffect(() => {
         const host = hostRef.current
@@ -333,9 +334,14 @@ window.__ModuleLoader__.load({
         let snapshotTimer = null
         let revealTimer = null
         let pollTimer = null
+        let hintTimer = null
         setPhase('loading')
         setReason('')
         setRevealed(false)
+        setShowHint(false)
+        // A fast restore shows the page directly; the hint only appears when
+        // hiding the guest actually lasts long enough to be noticed.
+        hintTimer = setTimeout(() => { if (!disposed) setShowHint(true) }, 600)
 
         const release = () => {
           if (element !== null) {
@@ -490,6 +496,7 @@ window.__ModuleLoader__.load({
           if (snapshotTimer !== null) clearInterval(snapshotTimer)
           if (revealTimer !== null) clearTimeout(revealTimer)
           if (pollTimer !== null) clearTimeout(pollTimer)
+          if (hintTimer !== null) clearTimeout(hintTimer)
           release()
         }
       }, [attempt])
@@ -539,7 +546,7 @@ window.__ModuleLoader__.load({
                 h('path', { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' })))),
           h('pre', null, (hostNote === '' ? '' : hostNote + '\n\n') + (diag === '' ? t('loading') : diag)))
           : null,
-        !revealed && phase !== 'failed' && phase !== 'unsupported'
+        !revealed && showHint && phase !== 'failed' && phase !== 'unsupported'
           ? h('div', { className: 'dsc-note' }, h('span', { className: 'dsc-spin', 'aria-hidden': 'true' }), h('span', null, t('restoring')))
           : null,
         phase === 'unsupported' ? h('div', { className: 'dsc-note' }, t('unsupported')) : null,

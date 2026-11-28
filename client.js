@@ -57,12 +57,14 @@ window.__ModuleLoader__.load({
         }
         let databases = []
         try { databases = (await indexedDB.databases()).map((entry) => entry.name || '') } catch (error) {}
+        const keys = keysOf(localStorage)
         return JSON.stringify({
           url: location.href,
           userAgent: navigator.userAgent,
           uaBrands: navigator.userAgentData && navigator.userAgentData.brands ? navigator.userAgentData.brands : null,
           cookies: cookieNames,
-          localStorage: keysOf(localStorage),
+          localStorage: keys,
+          layoutKeys: keys.filter((key) => /sidebar|layout|panel|collapse|width|lastsession/i.test(key)),
           sessionStorage: keysOf(sessionStorage),
           databases,
         }, null, 2)

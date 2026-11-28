@@ -25,7 +25,7 @@ Nothing is added to the message composer or to DSH's conversation rows.
 ## Use
 
 1. Click the `DeepSeek Chat` icon in the left Sidebar.
-2. Sign in the first time; the snapshot keeps you signed in across DSH restarts.
+2. Sign in the first time; a DSH restart asks again (see Limitations).
 3. Use DeepSeek's conversation list to pick an earlier chat, and its own control to collapse the list.
 4. Switch back to a DSH conversation (or another panel) to leave; the panel reloads the site the next time you open it.
 
@@ -33,7 +33,7 @@ Nothing is added to the message composer or to DSH's conversation rows.
 
 - Desktop only, as above.
 - The guest lives only while the panel is selected, so leaving and returning reloads the page.
-- The guest partition is in-memory (the Desktop app creates it per run), so the plugin keeps a sign-in snapshot instead: it captures the guest's cookies and localStorage and writes them back on the next run. That normally means signing in once, then never again — the same trick the community `dsh-webview` plugin uses. The snapshot is stored **in plain text** in this app window's localStorage (`dsh-deepseek-chat-panel.session.v1`); anyone who can read that storage can read the session, and clearing it forces a fresh sign-in. Delete that key (or remove the plugin) if you do not want it kept.
+- The Desktop app creates the guest partition per run and keeps it in memory, so the sign-in cannot survive a restart; you sign in again each time DSH starts. A cookie/localStorage snapshot was tried and does not restore the session (the site's session cookie is not readable from the page), so the plugin no longer keeps one.
 - DeepSeek may show 「使用环境异常」 (unusual environment) because its web client flags the embedded Electron browser. This plugin owns its guest, so it sets a plain Chromium user agent on it (the `Electron/` and app product tokens removed, every platform token kept). That normally removes the notice; if DeepSeek still flags the environment, dismiss it and keep chatting, or use a normal browser.
 - The plugin reads nothing from and proxies nothing to the page: it opens a fixed URL in a guest the Desktop app owns.
 - This is not an official DeepSeek client; use the page under DeepSeek's terms.
@@ -70,7 +70,7 @@ MIT
 ## 使用
 
 1. 点左侧栏的 `DeepSeek Chat` 图标。
-2. 第一次按网页提示登录;之后重启 DSH 也会保持登录(靠登录态快照)。
+2. 第一次按网页提示登录;DSH 重启后需要再登录一次(见「限制」)。
 3. 用 DeepSeek 自己的会话列表切换历史会话,用它的按钮收起列表。
 4. 切回 DSH 会话或其他面板即可离开;下次打开会重新加载网页。
 
@@ -78,7 +78,7 @@ MIT
 
 - 只支持桌面版(Web 版面板会显示说明文字)。
 - webview 只在面板选中时存在,离开再回来会重新加载页面。
-- 浏览器分区是内存分区(桌面端每次运行新建),所以插件改用「登录态快照」:把访客页面的 cookie 和 localStorage 存一份,下次启动写回去。通常登录一次之后重启就不必再登录——社区里的 `dsh-webview` 用的也是这个办法。快照以**明文**存在本机这个应用窗口的 localStorage(`dsh-deepseek-chat-panel.session.v1`)里;能读到该存储就能读到会话,清掉它就会要求重新登录。不想保留的话删掉这个键(或卸载插件)即可。
+- 浏览器分区是内存分区(桌面端每次运行新建),所以登录态不跨重启:每次启动 DSH 都要重新登录。试过 cookie/localStorage 快照回填,但站点会话 cookie 无法从页面读取,恢复不了,已移除该逻辑,不再保存任何凭据。
 - DeepSeek 可能提示「使用环境异常」:网页端会识别内嵌的 Electron 浏览器。这个 webview 由本插件创建,所以会给它设置一个普通 Chromium 的 UA(去掉 `Electron/` 和产品名标记,保留真实的平台与内核标记),通常可以消除该提示;若仍被判定环境异常,关掉提示继续用,或改用普通浏览器。
 - 插件不读取、不代理页面内容,只在桌面端提供的隔离访客里打开固定地址。
 - 不是 DeepSeek 官方客户端,使用时请遵守 DeepSeek 的服务条款。

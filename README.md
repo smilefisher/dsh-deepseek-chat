@@ -32,7 +32,7 @@ Nothing is added to the message composer or to DSH's conversation rows.
 
 - Desktop only, as above.
 - The guest lives only while the panel is selected, so leaving and returning reloads the page; the sign-in survives within the running app only (the partition does not outlive the process).
-- DeepSeek may show 「使用环境异常」 (unusual environment) because its web client flags the Electron `webview`. A DSH plugin cannot change the guest user agent — the Desktop main process fixes the guest preferences — so this notice is expected; dismiss it to keep chatting. Use a normal browser when that matters.
+- DeepSeek may show 「使用环境异常」 (unusual environment) because its web client flags the embedded Electron browser. This plugin owns its guest, so it sets a plain Chromium user agent on it (the `Electron/` and app product tokens removed, every platform token kept). That normally removes the notice; if DeepSeek still flags the environment, dismiss it and keep chatting, or use a normal browser.
 - The plugin reads nothing from and proxies nothing to the page: it opens a fixed URL in a guest the Desktop app owns.
 - This is not an official DeepSeek client; use the page under DeepSeek's terms.
 
@@ -75,7 +75,7 @@ MIT
 
 - 只支持桌面版(Web 版面板会显示说明文字)。
 - webview 只在面板选中时存在,离开再回来会重新加载页面;登录态只在本次运行内有效(浏览器分区不跨进程)。
-- DeepSeek 可能提示「使用环境异常」:网页端会识别 Electron `webview`,而访客的 webview 偏好由桌面端主进程固定,插件无法修改 UA,所以这条提示属于预期;关掉即可继续用,介意时请用普通浏览器。
+- DeepSeek 可能提示「使用环境异常」:网页端会识别内嵌的 Electron 浏览器。这个 webview 由本插件创建,所以会给它设置一个普通 Chromium 的 UA(去掉 `Electron/` 和产品名标记,保留真实的平台与内核标记),通常可以消除该提示;若仍被判定环境异常,关掉提示继续用,或改用普通浏览器。
 - 插件不读取、不代理页面内容,只在桌面端提供的隔离访客里打开固定地址。
 - 不是 DeepSeek 官方客户端,使用时请遵守 DeepSeek 的服务条款。
 

@@ -24,6 +24,21 @@ window.__ModuleLoader__.load({
     /** Storage identity for the guest partition: one bucket, one sign-in. */
     const STORAGE_KEY = 'deepseek-chat-panel'
 
+    /**
+     * The page this plugin hosts is its own guest, so its user agent can be set
+     * here: rebuild an ordinary Chrome user agent from the real engine version
+     * and platform token, which drops the Electron and app product markers.
+     */
+    function plainUserAgent() {
+      const raw = typeof navigator === 'object' && navigator !== null && typeof navigator.userAgent === 'string'
+        ? navigator.userAgent
+        : ''
+      const engine = (raw.match(/Chrome\/([\d.]+)/) ?? [])[1] ?? '130.0.0.0'
+      const platform = (raw.match(/\(([^)]*)\)/) ?? [])[1] ?? ''
+      const os = /Macintosh|Windows|X11|Linux/.test(platform) ? platform : 'Macintosh; Intel Mac OS X 10_15_7'
+      return `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${engine} Safari/537.36`
+    }
+
     const COPY = {
       en: {
         label: 'DeepSeek Chat',
@@ -169,9 +184,16 @@ window.__ModuleLoader__.load({
             view.setAttribute('name', reservation.lease)
             view.setAttribute('partition', reservation.partition)
             view.setAttribute('allowpopups', '')
+            const userAgent = plainUserAgent()
+            if (userAgent !== '') view.setAttribute('useragent', userAgent)
             view.setAttribute('src', 'about:blank#' + reservation.lease)
             view.addEventListener('dom-ready', () => {
               if (disposed) return
+              try {
+                if (userAgent !== '' && typeof view.setUserAgent === 'function') view.setUserAgent(userAgent)
+              } catch (error) {
+                console.error('[deepseek-chat] setting the guest user agent failed:', error)
+              }
               void view.loadURL(CHAT_URL).then(() => {
                 if (!disposed) setPhase('ready')
               }).catch((error) => {

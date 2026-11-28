@@ -391,60 +391,9 @@ window.__ModuleLoader__.load({
             view.addEventListener('did-navigate', () => {
               if (!disposed) setPhase('ready')
             })
-            let restoreTried = false
-            const atSite = () => {
-              try {
-                return typeof view.getURL === 'function' && String(view.getURL()).startsWith(SITE)
-              } catch (error) {
-                return false
-              }
-            }
-            const saveSnapshot = () => {
-              void Promise.resolve(view.executeJavaScript(SNAPSHOT_SCRIPT)).then((raw) => {
-                if (disposed || typeof raw !== 'string' || raw === '') return
-                try {
-                  const parsed = JSON.parse(raw)
-                  if (parsed.hasToken !== true) {
-                    setHostNote('restore: ' + (restoreTried ? 'done' : 'none') + ' | token: no | snapshot: skipped')
-                    return
-                  }
-                  writeSession(parsed)
-                  waitForChat()
-                  setHostNote('restore: ' + (restoreTried ? 'done' : 'none') + ' | token: yes | snapshot: saved(' + Object.keys(parsed.storage ?? {}).length + ')')
-                } catch (error) {
-                  console.error('[deepseek-chat] parsing the session snapshot failed:', error)
-                }
-              }).catch(() => {})
-            }
-            view.addEventListener('did-stop-loading', () => {
-              if (disposed || !atSite() || typeof view.executeJavaScript !== 'function') return
-              const session = readSession()
-              if (!restoreTried && session !== undefined) {
-                restoreTried = true
-                void Promise.resolve(view.executeJavaScript(restoreScript(session))).then((outcome) => {
-                  if (disposed) return
-                  setHostNote('restore: ' + String(outcome) + ' | snapshot: ' + Object.keys(session.storage ?? {}).length + ' keys')
-                  if (outcome === 'restored') {
-                    try { view.reload() } catch (error) { console.error('[deepseek-chat] reload after restore failed:', error) }
-                  } else {
-                    reveal()
-                  }
-                }).catch(() => { setHostNote('restore: failed') })
-              }
-              saveSnapshot()
-              void Promise.resolve(view.executeJavaScript(DIAGNOSTIC_SCRIPT)).then((text) => {
-                if (!disposed && typeof text === 'string') setDiag(text)
-              }).catch(() => {})
-            })
-            snapshotTimer = setInterval(() => {
-              if (disposed || !atSite() || typeof view.executeJavaScript !== 'function') return
-              saveSnapshot()
-            }, 10000)
             host.append(view)
             element = view
             viewRef.current = view
-            // Keep the guest hidden until the sign-in restore settles, so the
-            // site's own login view does not flash before the token lands.
             view.style.visibility = 'hidden'
             let visible = false
             const reveal = () => {
@@ -453,21 +402,81 @@ window.__ModuleLoader__.load({
               try { view.style.visibility = '' } catch (error) {}
               setRevealed(true)
             }
-            // The site renders its login view first and switches once it reads
-            // the token, so wait for the chat surface itself before uncovering
-            // the guest; fall back to revealing after a bounded wait.
             let pollTimer = null
-            const waitForChat = (tries = 0) => {
-              if (disposed || visible) return
-              if (tries >= 40) { reveal(); return }
-              void Promise.resolve(view.executeJavaScript(
-                "(() => !!document.querySelector('textarea') || !!document.querySelector('[contenteditable=\"true\"]'))()",
-              )).then((ready) => {
-                if (disposed || visible) return
-                if (ready === true) { pollTimer = setTimeout(reveal, 250); return }
-                pollTimer = setTimeout(() => { waitForChat(tries + 1) }, 300)
-              }).catch(() => { pollTimer = setTimeout(() => { waitForChat(tries + 1) }, 300) })
+            let restoreOutcome = 'none'
+            let reloadedOnce = false
+            const run = (code) => Promise.resolve(view.executeJavaScript(code))
+            const atSite = () => {
+              try {
+                return typeof view.getURL === 'function' && String(view.getURL()).startsWith(SITE)
+              } catch (error) {
+                return false
+              }
             }
+            const chatSurface = "(() => !!document.querySelector('textarea') || !!document.querySelector('[contenteditable=\"true\"]'))()"
+            const pollChat = (tries, limit) => {
+              if (disposed || visible) return
+              if (tries >= limit) {
+                if (restoreOutcome === 'restored' && !reloadedOnce) {
+                  reloadedOnce = true
+                  try { view.reload() } catch (error) { console.error('[deepseek-chat] reload after restore failed:', error) }
+                  return
+                }
+                reveal()
+                return
+              }
+              run(chatSurface).then((ready) => {
+                if (disposed || visible) return
+                if (ready === true) { pollTimer = setTimeout(reveal, 200); return }
+                pollTimer = setTimeout(() => { pollChat(tries + 1, limit) }, 300)
+              }).catch(() => { pollTimer = setTimeout(() => { pollChat(tries + 1, limit) }, 300) })
+            }
+            const saveSnapshot = () => {
+              run(SNAPSHOT_SCRIPT).then((raw) => {
+                if (disposed || typeof raw !== 'string' || raw === '') return
+                try {
+                  const parsed = JSON.parse(raw)
+                  if (parsed.hasToken !== true) {
+                    setHostNote('restore: ' + restoreOutcome + ' | token: no | snapshot: skipped')
+                    return
+                  }
+                  writeSession(parsed)
+                  setHostNote('restore: ' + restoreOutcome + ' | token: yes | snapshot: saved(' + Object.keys(parsed.storage ?? {}).length + ')')
+                  pollChat(0, 40)
+                } catch (error) {
+                  console.error('[deepseek-chat] parsing the session snapshot failed:', error)
+                }
+              }).catch(() => {})
+            }
+            const session = readSession()
+            restoreOutcome = session === undefined ? 'none' : 'pending'
+            // Write the snapshot as soon as the site's document commits, before
+            // its scripts boot, so most opens take one page load instead of two.
+            view.addEventListener('did-navigate', () => {
+              if (disposed) return
+              setPhase('ready')
+              if (restoreOutcome !== 'pending' || typeof view.executeJavaScript !== 'function' || !atSite()) return
+              restoreOutcome = 'sent'
+              run(restoreScript(session)).then((outcome) => {
+                if (disposed) return
+                restoreOutcome = String(outcome)
+                setHostNote('restore: ' + restoreOutcome + ' | snapshot: ' + Object.keys(session.storage ?? {}).length + ' keys')
+                if (outcome !== 'restored') { reveal(); return }
+                pollChat(0, 10)
+              }).catch(() => { restoreOutcome = 'failed'; reveal() })
+            })
+            view.addEventListener('did-stop-loading', () => {
+              if (disposed || !atSite() || typeof view.executeJavaScript !== 'function') return
+              saveSnapshot()
+              run(DIAGNOSTIC_SCRIPT).then((text) => {
+                if (!disposed && typeof text === 'string') setDiag(text)
+              }).catch(() => {})
+              if (restoreOutcome === 'none' || restoreOutcome === 'failed') reveal()
+            })
+            snapshotTimer = setInterval(() => {
+              if (disposed || !atSite() || typeof view.executeJavaScript !== 'function') return
+              saveSnapshot()
+            }, 10000)
             revealTimer = setTimeout(reveal, 12000)
           } catch (error) {
             if (disposed) return

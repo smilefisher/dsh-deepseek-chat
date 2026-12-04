@@ -1,6 +1,6 @@
 {
   "name": "dsh-deepseek-chat-panel",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "description": "DeepSeek web chat as a DSH panel: conversation list plus the selected chat, inside the main column",
   "type": "module",
   "license": "MIT",

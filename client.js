@@ -283,25 +283,23 @@ window.__ModuleLoader__.load({
       '.dsc-diag pre{flex:1;min-height:0;overflow:auto;margin:0;padding:10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);white-space:pre-wrap;word-break:break-word;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dsw-alias-label-primary);user-select:text}',
     ].join('')
 
-    /** Speech bubble with a wave: chat plus the DeepSeek blue mark. */
+    /** Monochrome speech bubble with a wave, drawn in the host's icon colour. */
     function ChatGlyph({ size }) {
       return h('svg', {
         viewBox: '0 0 36 36',
         width: size,
         height: size,
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 2,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
         'aria-hidden': 'true',
         focusable: 'false',
-        style: { display: 'block' },
+        style: { display: 'block', flex: 'none' },
       },
-      h('rect', { x: 6, y: 8, width: 24, height: 17, rx: 6.5, fill: '#4D6BFE' }),
-      h('path', { d: 'M12 24h6.5L12 30z', fill: '#4D6BFE' }),
-      h('path', {
-        d: 'M11.4 17.2c2-2.2 4.2-2.2 6.2 0s4.2 2.2 6.2 0',
-        fill: 'none',
-        stroke: '#fff',
-        strokeWidth: 2.1,
-        strokeLinecap: 'round',
-      }))
+      h('rect', { x: 6.5, y: 8.5, width: 23, height: 16.5, rx: 5.5 }),
+      h('path', { d: 'M12 16.8c1.8-2 3.6-2 5.4 0s3.6 2 5.4 0' }))
     }
 
     /** Left Sidebar panel icon, drawn at the size the sidebar allocates. */

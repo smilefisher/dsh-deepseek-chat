@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Панель DeepSeek Chat",
-    "description": "Добавляет строку DeepSeek Chat в нижней части боковой панели (над Settings) и кнопку в поле ввода; обе открывают chat.deepseek.com в браузере правой панели. Строке нужна выбранная сессия."
+    "title": "Панели DeepSeek Chat / Tongyi Qianwen",
+    "description": "Добавляет в боковую панель DSH Desktop два входа: DeepSeek Chat и Tongyi Qianwen; каждый открывает свой сайт во встроенном браузере с сохранением входа. Только для настольной версии."
   }
 }

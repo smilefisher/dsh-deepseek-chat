@@ -1,7 +1,7 @@
 {
   "name": "dsh-deepseek-chat-panel",
-  "version": "3.3.1",
-  "description": "DeepSeek web chat as a DSH panel: conversation list plus the selected chat, inside the main column",
+  "version": "3.6.1",
+  "description": "DeepSeek Chat and Tongyi Qianwen as panels in DSH Desktop: each site opens in its own embedded browser with its own sign-in snapshot",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -17,6 +17,8 @@
     "dsh-plugin",
     "deepseek",
     "deepseek-chat",
+    "qianwen",
+    "tongyi",
     "sidebar",
     "browser"
   ],

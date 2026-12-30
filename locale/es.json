@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Panel de DeepSeek Chat",
-    "description": "Añade una fila DeepSeek Chat en el pie de la barra lateral (encima de Settings) y un botón en el compositor; ambos abren chat.deepseek.com en el navegador de la barra lateral derecha. La fila necesita una sesión seleccionada."
+    "title": "Paneles de DeepSeek Chat / Tongyi Qianwen",
+    "description": "Añade dos entradas a la barra lateral de DSH Desktop: DeepSeek Chat y Tongyi Qianwen, cada una abriendo su sitio en un navegador integrado y conservando la sesión. Solo para escritorio."
   }
 }

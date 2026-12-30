@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "DeepSeek Chat パネル",
-    "description": "サイドバー下部(Settings の上)の行と入力欄のツール行のボタンから、chat.deepseek.com を右サイドバーのブラウザーで開きます。下部の行はセッションの選択が必要です。"
+    "title": "DeepSeek Chat / 通義千問 パネル",
+    "description": "DSH デスクトップ版のサイドバーに DeepSeek Chat と通義千問の 2 つの入口を追加します。それぞれ埋め込みブラウザーで開き、ログイン状態を保持します。デスクトップ版専用です。"
   }
 }

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "DeepSeek Chat 网页面板",
-    "description": "在左侧栏底部(设置上方)加一行 DeepSeek Chat,并在输入框工具行加一个按钮;两者都把 chat.deepseek.com 打开到右侧栏内置浏览器,网页版对话就贴在当前会话旁边。底部那一行需要先选中一个会话。"
+    "title": "DeepSeek Chat / 通义千问 面板",
+    "description": "在 DSH 桌面版侧栏增加 DeepSeek Chat 和通义千问两个入口，各自用内置浏览器打开会话并保留登录状态。仅支持桌面版。"
   }
 }

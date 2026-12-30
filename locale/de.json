@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "DeepSeek-Chat-Panel",
-    "description": "Fügt eine Zeile DeepSeek Chat im Fuß der Seitenleiste (über Settings) und einen Knopf im Eingabefeld hinzu; beide öffnen chat.deepseek.com im Seitenleisten-Browser. Die Zeile braucht eine ausgewählte Sitzung."
+    "title": "DeepSeek Chat / Tongyi Qianwen Panels",
+    "description": "Fügt der DSH-Desktop-Seitenleiste zwei Einträge hinzu: DeepSeek Chat und Tongyi Qianwen, die jeweils ihre Website in einem eingebetteten Browser mit dauerhafter Anmeldung öffnen. Nur für die Desktop-Version."
   }
 }
